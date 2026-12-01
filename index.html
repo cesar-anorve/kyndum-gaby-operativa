@@ -54,7 +54,7 @@
       padding: 10px 14px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
@@ -89,9 +89,12 @@
     }
 
     .wa-peer-status {
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       color: rgba(255, 255, 255, 0.85);
       margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .wa-ctx-select {
@@ -99,14 +102,26 @@
       color: #ffffff;
       border: 1px solid rgba(255, 255, 255, 0.28);
       border-radius: 16px;
-      padding: 5px 10px;
-      font-size: 0.76rem;
+      padding: 5px 8px;
+      font-size: 0.75rem;
       outline: none;
+      max-width: 118px;
     }
 
     .wa-ctx-select option {
       color: var(--ink);
       background: #ffffff;
+    }
+
+    .wa-mini-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 14px;
+      padding: 5px 8px;
+      font-size: 0.72rem;
+      cursor: pointer;
+      flex-shrink: 0;
     }
 
     .wa-messages {
@@ -366,22 +381,15 @@
 
       <div class="wa-peer">
         <div class="wa-peer-name">Gaby</div>
-        <div id="estadoGaby" class="wa-peer-status">en línea</div>
+        <div id="estadoGaby" class="wa-peer-status">en línea · Kyndum</div>
       </div>
 
-      <select id="contextoSelect" class="wa-ctx-select" aria-label="Contexto">
-        <option value="kyndum_nucleo">Núcleo</option>
-        <option value="fervic_productos_frescos">FERVIC</option>
-        <option value="chimpsales">Chimpsales</option>
-      </select>
+      <select id="contextoSelect" class="wa-ctx-select" aria-label="Carpeta o cliente"></select>
+      <button id="btnNuevoHilo" type="button" class="wa-mini-btn" title="Agregar cliente u ocurrencia">+ Hilo</button>
+      <button id="btnLimpiarHistorial" type="button" class="wa-mini-btn" title="Borrar historial de este hilo">Limpiar</button>
     </header>
 
-    <main id="mensajes" class="wa-messages">
-      <div class="bubble in">
-        Lista. ¿Qué hacemos hoy?
-        <div class="bubble-time">ahora</div>
-      </div>
-    </main>
+    <main id="mensajes" class="wa-messages"></main>
 
     <div id="barraAdjunto" class="preview-strip">
       <img id="miniaturaAdjunto" src="" alt="" />
@@ -415,8 +423,17 @@
   <script>
     const WEBHOOK_URL = "https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-operativa";
     const STORAGE_AVATAR_KEY = "kyndum_gaby_avatar_data";
+    const STORAGE_THREADS_KEY = "kyndum_gaby_threads_v1";
+    const STORAGE_ACTIVE_THREAD_KEY = "kyndum_gaby_active_thread_v1";
     const FRASE_FIJA = "Calma, foco y avance.";
     const sessionId = "cel-" + Math.random().toString(36).slice(2, 10);
+
+    const HILOS_BASE = [
+      { id: "kyndum_apps", nombre: "Kyndum (Apps)" },
+      { id: "fervic", nombre: "FERVIC" },
+      { id: "chimpsales", nombre: "Chimpsales" },
+      { id: "ocurrencias", nombre: "Ocurrencias" }
+    ];
 
     const abrirFotoBtn = document.getElementById("abrirFotoBtn");
     const gabyPhotoEl = document.getElementById("gabyPhoto");
@@ -428,6 +445,8 @@
     const fotoGabyInput = document.getElementById("fotoGabyInput");
     const estadoEl = document.getElementById("estadoGaby");
     const contextoEl = document.getElementById("contextoSelect");
+    const btnNuevoHilo = document.getElementById("btnNuevoHilo");
+    const btnLimpiarHistorial = document.getElementById("btnLimpiarHistorial");
     const mensajesEl = document.getElementById("mensajes");
     const barraAdjunto = document.getElementById("barraAdjunto");
     const miniaturaAdjunto = document.getElementById("miniaturaAdjunto");
@@ -441,6 +460,7 @@
 
     let fotoAdjuntaBase64 = "";
     let fotoAdjuntaNombre = "";
+    let enviando = false;
 
     fraseMotivadora.textContent = FRASE_FIJA;
 
@@ -450,11 +470,64 @@
       fotoGrandeGaby.src = avatarGuardado;
     }
 
+    function leerEstadoAlmacen() {
+      try {
+        const raw = localStorage.getItem(STORAGE_THREADS_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && typeof parsed === "object" && parsed.hilos && parsed.historiales) {
+          return parsed;
+        }
+      } catch (_) {}
+      const historiales = {};
+      HILOS_BASE.forEach((h) => { historiales[h.id] = []; });
+      return { hilos: HILOS_BASE.slice(), historiales };
+    }
+
+    function guardarEstadoAlmacen(estado) {
+      try {
+        localStorage.setItem(STORAGE_THREADS_KEY, JSON.stringify(estado));
+      } catch (_) {}
+    }
+
+    let almacen = leerEstadoAlmacen();
+    let hiloActualId = localStorage.getItem(STORAGE_ACTIVE_THREAD_KEY) || almacen.hilos[0].id;
+    if (!almacen.historiales[hiloActualId]) {
+      hiloActualId = almacen.hilos[0].id;
+    }
+
+    function nombreHiloActual() {
+      const encontrado = almacen.hilos.find((h) => h.id === hiloActualId);
+      return encontrado ? encontrado.nombre : hiloActualId;
+    }
+
+    function actualizarSubtituloEstado(extra = "") {
+      estadoEl.textContent = extra ? `${extra} · ${nombreHiloActual()}` : `en línea · ${nombreHiloActual()}`;
+    }
+
+    function poblarSelectHilos() {
+      contextoEl.innerHTML = "";
+      almacen.hilos.forEach((h) => {
+        const opt = document.createElement("option");
+        opt.value = h.id;
+        opt.textContent = h.nombre;
+        if (h.id === hiloActualId) opt.selected = true;
+        contextoEl.appendChild(opt);
+      });
+      actualizarSubtituloEstado();
+    }
+
     function horaActual() {
       return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     }
 
-    function agregarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "" }) {
+    function guardarMensajeEnHilo(hiloId, item) {
+      if (!almacen.historiales[hiloId]) almacen.historiales[hiloId] = [];
+      almacen.historiales[hiloId].push(item);
+      almacen.historiales[hiloId] = almacen.historiales[hiloId].slice(-120);
+      guardarEstadoAlmacen(almacen);
+    }
+
+    function renderizarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "" }) {
       const div = document.createElement("div");
       div.className = `bubble ${lado}`;
 
@@ -481,6 +554,67 @@
       mensajesEl.scrollTop = mensajesEl.scrollHeight;
       return div;
     }
+
+    function agregarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "", hiloId = hiloActualId }) {
+      const hora = pie || horaActual();
+      guardarMensajeEnHilo(hiloId, { texto, imagenBase64, lado, pie: hora });
+      if (hiloId === hiloActualId) {
+        return renderizarBurbuja({ texto, imagenBase64, lado, pie: hora });
+      }
+      return null;
+    }
+
+    function cargarHistorialHilo() {
+      mensajesEl.innerHTML = "";
+      const lista = almacen.historiales[hiloActualId] || [];
+      if (lista.length === 0) {
+        renderizarBurbuja({
+          texto: "Lista. ¿Qué hacemos hoy?",
+          lado: "in",
+          pie: "ahora"
+        });
+        return;
+      }
+      lista.forEach((item) => renderizarBurbuja(item));
+    }
+
+    contextoEl.addEventListener("change", () => {
+      hiloActualId = contextoEl.value;
+      try {
+        localStorage.setItem(STORAGE_ACTIVE_THREAD_KEY, hiloActualId);
+      } catch (_) {}
+      actualizarSubtituloEstado(enviando ? "escribiendo..." : "");
+      cargarHistorialHilo();
+    });
+
+    btnNuevoHilo.addEventListener("click", () => {
+      const nombre = prompt("Nombre del cliente, proyecto u ocurrencia:");
+      if (!nombre) return;
+      const limpio = nombre.trim();
+      if (!limpio) return;
+      const slug = limpio
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_|_$/g, "") || "hilo";
+      const idUnico = almacen.historiales[slug] ? `${slug}_${Date.now().toString(36).slice(-3)}` : slug;
+      almacen.hilos.push({ id: idUnico, nombre: limpio });
+      almacen.historiales[idUnico] = [];
+      hiloActualId = idUnico;
+      guardarEstadoAlmacen(almacen);
+      try {
+        localStorage.setItem(STORAGE_ACTIVE_THREAD_KEY, hiloActualId);
+      } catch (_) {}
+      poblarSelectHilos();
+      cargarHistorialHilo();
+    });
+
+    btnLimpiarHistorial.addEventListener("click", () => {
+      almacen.historiales[hiloActualId] = [];
+      guardarEstadoAlmacen(almacen);
+      cargarHistorialHilo();
+    });
 
     function abrirModal() {
       fotoGrandeGaby.src = gabyPhotoEl.src;
@@ -561,19 +695,22 @@
 
       const imgEnviar = fotoAdjuntaBase64;
       const nomImgEnviar = fotoAdjuntaNombre;
-      const tenantId = contextoEl.value;
+      const hiloDestino = hiloActualId;
+      const etiquetaDestino = nombreHiloActual();
 
       agregarBurbuja({
         texto,
         imagenBase64: imgEnviar,
         lado: "out",
-        pie: horaActual()
+        pie: horaActual(),
+        hiloId: hiloDestino
       });
 
       textoMensaje.value = "";
       quitarAdjunto.click();
+      enviando = true;
       btnEnviar.disabled = true;
-      estadoEl.textContent = "escribiendo...";
+      actualizarSubtituloEstado("escribiendo...");
 
       try {
         const resp = await fetch(WEBHOOK_URL, {
@@ -581,7 +718,8 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             session_id: sessionId,
-            tenant_id: tenantId,
+            hilo_id: hiloDestino,
+            hilo_etiqueta: etiquetaDestino,
             mensaje: texto,
             imagen_base64: imgEnviar || null,
             imagen_nombre: nomImgEnviar || null,
@@ -604,20 +742,26 @@
         agregarBurbuja({
           texto: respuestaTexto || "Recibido.",
           lado: "in",
-          pie: horaActual()
+          pie: horaActual(),
+          hiloId: hiloDestino
         });
       } catch (err) {
         agregarBurbuja({
           texto: "Sin conexión con el servidor: " + err.message,
           lado: "in",
-          pie: horaActual()
+          pie: horaActual(),
+          hiloId: hiloDestino
         });
       } finally {
+        enviando = false;
         btnEnviar.disabled = false;
-        estadoEl.textContent = "en línea";
+        actualizarSubtituloEstado();
         textoMensaje.focus();
       }
     });
+
+    poblarSelectHilos();
+    cargarHistorialHilo();
   </script>
 </body>
 </html>
