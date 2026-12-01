@@ -3,18 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gaby — Consola Operativa KYNDUM</title>
+  <title>Gaby</title>
   <style>
     :root {
-      --bg: #fff8eb;
-      --card: #ffffff;
-      --ink: #1b2232;
-      --muted: #5c667a;
-      --accent: #ff6b35;
-      --accent-2: #00a896;
-      --bubble-user: #e7f5ff;
-      --bubble-gaby: #fff1e6;
-      --border: #e6ecf5;
+      --wa-header: #075e54;
+      --wa-accent: #128c7e;
+      --wa-send: #00a884;
+      --wa-bg: #efeae2;
+      --wa-out: #d9fdd3;
+      --wa-in: #ffffff;
+      --ink: #111b21;
+      --muted: #667781;
     }
 
     * { box-sizing: border-box; }
@@ -22,269 +21,441 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: linear-gradient(160deg, #fff8eb 0%, #eef7ff 100%);
+      background: #d1d7db;
       color: var(--ink);
-      min-height: 100vh;
       display: flex;
       justify-content: center;
-      padding: 14px;
+      height: 100dvh;
     }
 
-    .app {
+    .wa-shell {
       width: 100%;
-      max-width: 640px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      box-shadow: 0 14px 36px rgba(27, 34, 50, 0.08);
+      max-width: 600px;
+      height: 100%;
       display: flex;
       flex-direction: column;
+      background: var(--wa-bg);
+      box-shadow: 0 8px 28px rgba(17, 27, 33, 0.16);
       overflow: hidden;
-      height: calc(100vh - 28px);
-      max-height: 820px;
     }
 
-    .header {
+    .wa-header {
+      background: var(--wa-header);
+      color: #ffffff;
+      padding: 10px 14px;
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding: 14px 18px;
-      background: linear-gradient(90deg, #ff7b47 0%, #ffb703 100%);
-      color: #ffffff;
-    }
-
-    .avatar {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      object-fit: cover;
-      background: #ffffff;
-      border: 2px solid #ffffff;
+      gap: 10px;
       flex-shrink: 0;
     }
 
-    .header-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      margin: 0;
-      line-height: 1.2;
+    .wa-avatar-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      cursor: pointer;
     }
 
-    .header-sub {
-      font-size: 0.8rem;
-      opacity: 0.95;
-      margin: 2px 0 0;
+    .wa-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #ffffff;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      display: block;
     }
 
-    .config-bar {
+    .wa-avatar-badge {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--wa-send);
+      color: #ffffff;
+      font-size: 10px;
       display: flex;
-      gap: 8px;
-      padding: 10px 14px;
-      background: #f9fbff;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.82rem;
       align-items: center;
-      flex-wrap: wrap;
+      justify-content: center;
+      border: 1.5px solid var(--wa-header);
     }
 
-    .config-bar label {
-      color: var(--muted);
+    .wa-peer {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .wa-peer-name {
+      font-size: 1rem;
       font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .config-bar select,
-    .config-bar input {
-      border: 1px solid #d5dfed;
-      border-radius: 10px;
-      padding: 6px 10px;
-      font-size: 0.82rem;
+    .wa-peer-status {
+      font-size: 0.76rem;
+      color: rgba(255, 255, 255, 0.85);
+      margin-top: 2px;
+    }
+
+    .wa-ctx-select {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 16px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      outline: none;
+    }
+
+    .wa-ctx-select option {
       color: var(--ink);
       background: #ffffff;
     }
 
-    .chat {
+    .wa-messages {
       flex: 1;
       overflow-y: auto;
-      padding: 16px;
+      padding: 14px 12px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 8px;
+      background-color: var(--wa-bg);
+      background-image: radial-gradient(rgba(17, 27, 33, 0.05) 1px, transparent 0);
+      background-size: 18px 18px;
     }
 
-    .msg {
-      max-width: 85%;
-      padding: 11px 14px;
-      border-radius: 16px;
-      font-size: 0.95rem;
-      line-height: 1.45;
+    .bubble {
+      max-width: 82%;
+      padding: 8px 10px 6px;
+      border-radius: 10px;
+      font-size: 0.94rem;
+      line-height: 1.4;
+      box-shadow: 0 1px 1px rgba(17, 27, 33, 0.12);
       white-space: pre-wrap;
       word-break: break-word;
     }
 
-    .msg.user {
-      align-self: flex-end;
-      background: var(--bubble-user);
-      border-bottom-right-radius: 4px;
-    }
-
-    .msg.gaby {
+    .bubble.in {
       align-self: flex-start;
-      background: var(--bubble-gaby);
-      border: 1px solid #ffd8be;
-      border-bottom-left-radius: 4px;
+      background: var(--wa-in);
+      border-top-left-radius: 2px;
     }
 
-    .meta {
-      font-size: 0.72rem;
+    .bubble.out {
+      align-self: flex-end;
+      background: var(--wa-out);
+      border-top-right-radius: 2px;
+    }
+
+    .bubble img.adjunto {
+      display: block;
+      max-width: 100%;
+      max-height: 240px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      object-fit: cover;
+    }
+
+    .bubble-time {
+      font-size: 0.68rem;
       color: var(--muted);
-      margin-top: 4px;
+      text-align: right;
+      margin-top: 3px;
     }
 
-    .composer {
+    .preview-strip {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: #f0f2f5;
+      border-top: 1px solid #e2e6ea;
+    }
+
+    .preview-strip.active {
       display: flex;
-      gap: 8px;
-      padding: 12px;
-      border-top: 1px solid var(--border);
-      background: #ffffff;
     }
 
-    .composer textarea {
+    .preview-strip img {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 8px;
+    }
+
+    .preview-strip span {
       flex: 1;
-      resize: none;
-      border: 1px solid #d5dfed;
-      border-radius: 14px;
-      padding: 10px 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .preview-clear {
+      background: none;
+      border: none;
+      color: #d93025;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.9rem;
+      padding: 4px 8px;
+    }
+
+    .wa-inputbar {
+      background: #f0f2f5;
+      padding: 8px 10px;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #54656f;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .wa-inputbar textarea {
+      flex: 1;
+      border: none;
+      border-radius: 20px;
+      padding: 10px 14px;
       font-family: inherit;
       font-size: 0.95rem;
-      min-height: 44px;
-      max-height: 120px;
+      background: #ffffff;
+      color: var(--ink);
+      resize: none;
+      max-height: 110px;
+      outline: none;
     }
 
-    .composer button {
-      background: var(--accent-2);
-      color: #ffffff;
+    .send-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
       border: none;
-      border-radius: 14px;
-      padding: 0 18px;
+      background: var(--wa-send);
+      color: #ffffff;
+      font-size: 1.05rem;
       font-weight: 700;
-      font-size: 0.92rem;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
 
-    .composer button:disabled {
-      opacity: 0.55;
+    .send-btn:disabled {
+      opacity: 0.5;
       cursor: not-allowed;
     }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="header">
-      <!-- Pega aquí la URL directa (HTTPS) de la foto de Gaby cuando la tengas -->
-      <img
-        id="gabyAvatar"
-        class="avatar"
-        src="https://api.dicebear.com/9.x/adventurer/svg?seed=Gaby&backgroundColor=ffdfbf"
-        alt="Gaby"
-      />
-      <div>
-        <h1 class="header-title">Gaby · Núcleo Operativo</h1>
-        <p class="header-sub">Asistente personal y coordinación de proyectos</p>
-      </div>
-    </div>
+  <div class="wa-shell">
+    <header class="wa-header">
+      <label class="wa-avatar-wrap" title="Cambiar foto de Gaby">
+        <img
+          id="gabyPhoto"
+          class="wa-avatar"
+          src="./gaby.jpg"
+          alt="Gaby"
+          onerror="this.src='https://api.dicebear.com/9.x/adventurer/svg?seed=Gaby&backgroundColor=d9fdd3'"
+        />
+        <span class="wa-avatar-badge">✎</span>
+        <input id="fotoGabyInput" type="file" accept="image/*" hidden />
+      </label>
 
-    <div class="config-bar">
-      <label for="proyectoSelect">Contexto:</label>
-      <select id="proyectoSelect">
-        <option value="kyndum_nucleo">Personal / Núcleo Operativo</option>
-        <option value="fervic_productos_frescos">FERVIC Distribuidora</option>
+      <div class="wa-peer">
+        <div class="wa-peer-name">Gaby</div>
+        <div id="estadoGaby" class="wa-peer-status">en línea</div>
+      </div>
+
+      <select id="contextoSelect" class="wa-ctx-select" aria-label="Contexto">
+        <option value="kyndum_nucleo">Núcleo</option>
+        <option value="fervic_productos_frescos">FERVIC</option>
         <option value="chimpsales">Chimpsales</option>
       </select>
-      <label for="webhookInput">Webhook:</label>
-      <input
-        id="webhookInput"
-        type="text"
-        value="https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-operativa"
-        style="flex: 1; min-width: 180px;"
-      />
-    </div>
+    </header>
 
-    <div id="chat" class="chat">
-      <div class="msg gaby">
-        Hola, ya estoy conectada a tu Núcleo Operativo. Dime qué proyecto o encargo avanzamos hoy.
-        <div class="meta">Gaby · Lista</div>
+    <main id="mensajes" class="wa-messages">
+      <div class="bubble in">
+        Lista para coordinar tus proyectos. Escríbeme o adjunta una foto.
+        <div class="bubble-time">ahora</div>
       </div>
+    </main>
+
+    <div id="barraAdjunto" class="preview-strip">
+      <img id="miniaturaAdjunto" src="" alt="" />
+      <span id="nombreAdjunto"></span>
+      <button id="quitarAdjunto" type="button" class="preview-clear">✕</button>
     </div>
 
-    <form id="chatForm" class="composer">
-      <textarea
-        id="mensajeInput"
-        rows="1"
-        placeholder="Escribe aquí tu mensaje para Gaby..."
-        required
-      ></textarea>
-      <button id="enviarBtn" type="submit">Enviar</button>
+    <form id="formChat" class="wa-inputbar">
+      <button id="btnAdjuntar" type="button" class="icon-btn" title="Anexar foto">📎</button>
+      <input id="archivoAdjunto" type="file" accept="image/*" hidden />
+      <textarea id="textoMensaje" rows="1" placeholder="Mensaje"></textarea>
+      <button id="btnEnviar" type="submit" class="send-btn" title="Enviar">➤</button>
     </form>
   </div>
 
   <script>
-    const GABY_PHOTO_URL = ""; // Ejemplo: "https://.../gaby.png"
+    const WEBHOOK_URL = "https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-operativa";
+    const STORAGE_AVATAR_KEY = "kyndum_gaby_avatar_data";
+    const sessionId = "cel-" + Math.random().toString(36).slice(2, 10);
 
-    if (GABY_PHOTO_URL.trim()) {
-      document.getElementById("gabyAvatar").src = GABY_PHOTO_URL.trim();
+    const gabyPhotoEl = document.getElementById("gabyPhoto");
+    const fotoGabyInput = document.getElementById("fotoGabyInput");
+    const estadoEl = document.getElementById("estadoGaby");
+    const contextoEl = document.getElementById("contextoSelect");
+    const mensajesEl = document.getElementById("mensajes");
+    const barraAdjunto = document.getElementById("barraAdjunto");
+    const miniaturaAdjunto = document.getElementById("miniaturaAdjunto");
+    const nombreAdjunto = document.getElementById("nombreAdjunto");
+    const quitarAdjunto = document.getElementById("quitarAdjunto");
+    const btnAdjuntar = document.getElementById("btnAdjuntar");
+    const archivoAdjunto = document.getElementById("archivoAdjunto");
+    const formChat = document.getElementById("formChat");
+    const textoMensaje = document.getElementById("textoMensaje");
+    const btnEnviar = document.getElementById("btnEnviar");
+
+    let fotoAdjuntaBase64 = "";
+    let fotoAdjuntaNombre = "";
+
+    const avatarGuardado = localStorage.getItem(STORAGE_AVATAR_KEY);
+    if (avatarGuardado) {
+      gabyPhotoEl.src = avatarGuardado;
     }
 
-    const sessionId = "sesion-" + Math.random().toString(36).slice(2, 10);
-    const chatEl = document.getElementById("chat");
-    const formEl = document.getElementById("chatForm");
-    const inputEl = document.getElementById("mensajeInput");
-    const sendBtn = document.getElementById("enviarBtn");
-    const proyectoEl = document.getElementById("proyectoSelect");
-    const webhookEl = document.getElementById("webhookInput");
+    function horaActual() {
+      return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
 
-    function agregarBurbuja(texto, quien, detalle = "") {
+    function agregarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "" }) {
       const div = document.createElement("div");
-      div.className = `msg ${quien}`;
-      div.textContent = texto;
-      if (detalle) {
-        const meta = document.createElement("div");
-        meta.className = "meta";
-        meta.textContent = detalle;
-        div.appendChild(meta);
+      div.className = `bubble ${lado}`;
+
+      if (imagenBase64) {
+        const img = document.createElement("img");
+        img.className = "adjunto";
+        img.src = imagenBase64;
+        img.alt = "";
+        div.appendChild(img);
       }
-      chatEl.appendChild(div);
-      chatEl.scrollTop = chatEl.scrollHeight;
+
+      if (texto) {
+        const span = document.createElement("span");
+        span.textContent = texto;
+        div.appendChild(span);
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "bubble-time";
+      meta.textContent = pie || horaActual();
+      div.appendChild(meta);
+
+      mensajesEl.appendChild(div);
+      mensajesEl.scrollTop = mensajesEl.scrollHeight;
       return div;
     }
 
-    inputEl.addEventListener("keydown", (e) => {
+    function leerArchivoComoDataURL(file, cb) {
+      const reader = new FileReader();
+      reader.onload = () => cb(reader.result);
+      reader.readAsDataURL(file);
+    }
+
+    fotoGabyInput.addEventListener("change", () => {
+      const file = fotoGabyInput.files[0];
+      if (!file) return;
+      leerArchivoComoDataURL(file, (dataUrl) => {
+        gabyPhotoEl.src = dataUrl;
+        try {
+          localStorage.setItem(STORAGE_AVATAR_KEY, dataUrl);
+        } catch (_) {}
+      });
+      fotoGabyInput.value = "";
+    });
+
+    btnAdjuntar.addEventListener("click", () => archivoAdjunto.click());
+
+    archivoAdjunto.addEventListener("change", () => {
+      const file = archivoAdjunto.files[0];
+      if (!file) return;
+      fotoAdjuntaNombre = file.name;
+      leerArchivoComoDataURL(file, (dataUrl) => {
+        fotoAdjuntaBase64 = dataUrl;
+        miniaturaAdjunto.src = dataUrl;
+        nombreAdjunto.textContent = file.name;
+        barraAdjunto.classList.add("active");
+      });
+      archivoAdjunto.value = "";
+    });
+
+    quitarAdjunto.addEventListener("click", () => {
+      fotoAdjuntaBase64 = "";
+      fotoAdjuntaNombre = "";
+      miniaturaAdjunto.src = "";
+      nombreAdjunto.textContent = "";
+      barraAdjunto.classList.remove("active");
+    });
+
+    textoMensaje.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        formEl.requestSubmit();
+        formChat.requestSubmit();
       }
     });
 
-    formEl.addEventListener("submit", async (e) => {
+    formChat.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const texto = inputEl.value.trim();
-      const url = webhookEl.value.trim();
-      const tenantId = proyectoEl.value;
-      if (!texto || !url) return;
+      const texto = textoMensaje.value.trim();
+      if (!texto && !fotoAdjuntaBase64) return;
 
-      agregarBurbuja(texto, "user", `Enviado · ${tenantId}`);
-      inputEl.value = "";
-      sendBtn.disabled = true;
-      const esperando = agregarBurbuja("Gaby está procesando tu mensaje...", "gaby");
+      const imgEnviar = fotoAdjuntaBase64;
+      const nomImgEnviar = fotoAdjuntaNombre;
+      const tenantId = contextoEl.value;
+
+      agregarBurbuja({
+        texto,
+        imagenBase64: imgEnviar,
+        lado: "out",
+        pie: horaActual()
+      });
+
+      textoMensaje.value = "";
+      quitarAdjunto.click();
+      btnEnviar.disabled = true;
+      estadoEl.textContent = "escribiendo...";
 
       try {
-        const resp = await fetch(url, {
+        const resp = await fetch(WEBHOOK_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             session_id: sessionId,
             tenant_id: tenantId,
             mensaje: texto,
-            origen: "consola_web_celular"
+            imagen_base64: imgEnviar || null,
+            imagen_nombre: nomImgEnviar || null,
+            origen: "whatsapp_consola_movil"
           })
         });
 
@@ -300,22 +471,21 @@
             JSON.stringify(data, null, 2);
         } catch (_) {}
 
-        esperando.remove();
-        agregarBurbuja(
-          respuestaTexto || "Recibido por Gaby (sin texto de respuesta).",
-          "gaby",
-          `HTTP ${resp.status}`
-        );
+        agregarBurbuja({
+          texto: respuestaTexto || "Recibido.",
+          lado: "in",
+          pie: horaActual()
+        });
       } catch (err) {
-        esperando.remove();
-        agregarBurbuja(
-          "No pude conectar con el webhook: " + err.message,
-          "gaby",
-          "Error de red"
-        );
+        agregarBurbuja({
+          texto: "Sin conexión con el servidor: " + err.message,
+          lado: "in",
+          pie: horaActual()
+        });
       } finally {
-        sendBtn.disabled = false;
-        inputEl.focus();
+        btnEnviar.disabled = false;
+        estadoEl.textContent = "en línea";
+        textoMensaje.focus();
       }
     });
   </script>
