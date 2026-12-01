@@ -54,7 +54,7 @@
       padding: 10px 14px;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       flex-shrink: 0;
     }
 
@@ -101,29 +101,17 @@
       background: rgba(255, 255, 255, 0.16);
       color: #ffffff;
       border: 1px solid rgba(255, 255, 255, 0.28);
-      border-radius: 14px;
-      padding: 5px 9px;
-      font-size: 0.76rem;
+      border-radius: 16px;
+      padding: 6px 11px;
+      font-size: 0.78rem;
       font-weight: 500;
       outline: none;
-      max-width: 132px;
+      max-width: 165px;
     }
 
     .wa-ctx-select option {
       color: var(--ink);
       background: #ffffff;
-    }
-
-    .wa-mini-btn {
-      background: rgba(255, 255, 255, 0.14);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      border-radius: 14px;
-      padding: 5px 9px;
-      font-size: 0.74rem;
-      font-weight: 500;
-      cursor: pointer;
-      flex-shrink: 0;
     }
 
     .wa-messages {
@@ -383,12 +371,10 @@
 
       <div class="wa-peer">
         <div class="wa-peer-name">Gaby</div>
-        <div id="estadoGaby" class="wa-peer-status">en línea · Kyndum Apps</div>
+        <div id="estadoGaby" class="wa-peer-status">socia comercial o asistente personal · en línea</div>
       </div>
 
-      <select id="contextoSelect" class="wa-ctx-select" aria-label="Carpeta o cliente"></select>
-      <button id="btnNuevoHilo" type="button" class="wa-mini-btn" title="Crear nueva carpeta">+ Carpeta</button>
-      <button id="btnLimpiarHistorial" type="button" class="wa-mini-btn" title="Borrar historial de esta carpeta">Limpiar</button>
+      <select id="contextoSelect" class="wa-ctx-select" aria-label="Carpeta de Drive"></select>
     </header>
 
     <main id="mensajes" class="wa-messages"></main>
@@ -425,17 +411,12 @@
   <script>
     const WEBHOOK_URL = "https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-operativa";
     const STORAGE_AVATAR_KEY = "kyndum_gaby_avatar_data";
-    const STORAGE_THREADS_KEY = "kyndum_gaby_threads_v2";
-    const STORAGE_ACTIVE_THREAD_KEY = "kyndum_gaby_active_thread_v2";
+    const STORAGE_DRIVE_KEY = "kyndum_gaby_drive_threads_v1";
+    const STORAGE_ACTIVE_DRIVE_KEY = "kyndum_gaby_active_drive_v1";
     const FRASE_FIJA = "Calma, foco y avance.";
     const sessionId = "cel-" + Math.random().toString(36).slice(2, 10);
 
-    const HILOS_BASE = [
-      { id: "kyndum_apps", nombre: "Kyndum Apps" },
-      { id: "fervic", nombre: "FERVIC" },
-      { id: "chimpsales", nombre: "Chimpsales" },
-      { id: "radar", nombre: "Radar" }
-    ];
+    const CARPETA_BASE = { id: "drive_general", nombre: "Drive" };
 
     const abrirFotoBtn = document.getElementById("abrirFotoBtn");
     const gabyPhotoEl = document.getElementById("gabyPhoto");
@@ -447,8 +428,6 @@
     const fotoGabyInput = document.getElementById("fotoGabyInput");
     const estadoEl = document.getElementById("estadoGaby");
     const contextoEl = document.getElementById("contextoSelect");
-    const btnNuevoHilo = document.getElementById("btnNuevoHilo");
-    const btnLimpiarHistorial = document.getElementById("btnLimpiarHistorial");
     const mensajesEl = document.getElementById("mensajes");
     const barraAdjunto = document.getElementById("barraAdjunto");
     const miniaturaAdjunto = document.getElementById("miniaturaAdjunto");
@@ -472,68 +451,104 @@
       fotoGrandeGaby.src = avatarGuardado;
     }
 
-    function leerEstadoAlmacen() {
+    function slugCarpeta(texto) {
+      return String(texto || "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_|_$/g, "");
+    }
+
+    function leerEstadoDrive() {
       try {
-        const raw = localStorage.getItem(STORAGE_THREADS_KEY);
+        const raw = localStorage.getItem(STORAGE_DRIVE_KEY);
         const parsed = raw ? JSON.parse(raw) : null;
-        if (parsed && typeof parsed === "object" && Array.isArray(parsed.hilos) && parsed.historiales) {
-          parsed.hilos = parsed.hilos.filter((h) => h.id !== "ocurrencias");
-          if (!parsed.hilos.some((h) => h.id === "radar")) {
-            parsed.hilos.push({ id: "radar", nombre: "Radar" });
+        if (parsed && typeof parsed === "object" && Array.isArray(parsed.carpetas) && parsed.historiales) {
+          if (!parsed.carpetas.some((c) => c.id === CARPETA_BASE.id)) {
+            parsed.carpetas.unshift({ ...CARPETA_BASE });
           }
-          if (!parsed.historiales.radar) {
-            parsed.historiales.radar = [];
+          if (!parsed.historiales[CARPETA_BASE.id]) {
+            parsed.historiales[CARPETA_BASE.id] = [];
           }
           return parsed;
         }
       } catch (_) {}
-      const historiales = {};
-      HILOS_BASE.forEach((h) => { historiales[h.id] = []; });
-      return { hilos: HILOS_BASE.slice(), historiales };
+      return {
+        carpetas: [{ ...CARPETA_BASE }],
+        historiales: { [CARPETA_BASE.id]: [] }
+      };
     }
 
-    function guardarEstadoAlmacen(estado) {
+    function guardarEstadoDrive(estado) {
       try {
-        localStorage.setItem(STORAGE_THREADS_KEY, JSON.stringify(estado));
+        localStorage.setItem(STORAGE_DRIVE_KEY, JSON.stringify(estado));
       } catch (_) {}
     }
 
-    let almacen = leerEstadoAlmacen();
-    let hiloActualId = localStorage.getItem(STORAGE_ACTIVE_THREAD_KEY) || almacen.hilos[0].id;
-    if (!almacen.historiales[hiloActualId]) {
-      hiloActualId = almacen.hilos[0].id;
+    let estadoDrive = leerEstadoDrive();
+    let carpetaActualId = localStorage.getItem(STORAGE_ACTIVE_DRIVE_KEY) || CARPETA_BASE.id;
+    if (!estadoDrive.historiales[carpetaActualId]) {
+      carpetaActualId = CARPETA_BASE.id;
     }
 
-    function nombreHiloActual() {
-      const encontrado = almacen.hilos.find((h) => h.id === hiloActualId);
-      return encontrado ? encontrado.nombre : hiloActualId;
+    function carpetaActualObj() {
+      return estadoDrive.carpetas.find((c) => c.id === carpetaActualId) || CARPETA_BASE;
     }
 
-    function actualizarSubtituloEstado(extra = "") {
-      estadoEl.textContent = extra ? `${extra} · ${nombreHiloActual()}` : `en línea · ${nombreHiloActual()}`;
+    function actualizarSubtitulo(extra = "") {
+      const actual = carpetaActualObj();
+      const etiqueta = actual.id === CARPETA_BASE.id ? "en línea" : `en línea · ${actual.nombre}`;
+      estadoEl.textContent = extra
+        ? `socia comercial o asistente personal · ${extra}`
+        : `socia comercial o asistente personal · ${etiqueta}`;
     }
 
-    function poblarSelectHilos() {
+    function poblarSelectCarpetas() {
       contextoEl.innerHTML = "";
-      almacen.hilos.forEach((h) => {
+      estadoDrive.carpetas.forEach((c) => {
         const opt = document.createElement("option");
-        opt.value = h.id;
-        opt.textContent = h.nombre;
-        if (h.id === hiloActualId) opt.selected = true;
+        opt.value = c.id;
+        opt.textContent = c.nombre;
+        if (c.id === carpetaActualId) opt.selected = true;
         contextoEl.appendChild(opt);
       });
-      actualizarSubtituloEstado(enviando ? "escribiendo..." : "");
+      actualizarSubtitulo(enviando ? "escribiendo..." : "");
+    }
+
+    function sincronizarCarpetasDesdeDrive(lista) {
+      if (!Array.isArray(lista) || lista.length === 0) return;
+      let cambio = false;
+      lista.forEach((item) => {
+        const nombre = typeof item === "string"
+          ? item.trim()
+          : String((item && (item.nombre || item.name || item.title)) || "").trim();
+        if (!nombre) return;
+        const id = typeof item === "object" && item && item.id
+          ? String(item.id)
+          : (slugCarpeta(nombre) || "carpeta");
+        if (!estadoDrive.carpetas.some((c) => c.id === id || c.nombre.toLowerCase() === nombre.toLowerCase())) {
+          estadoDrive.carpetas.push({ id, nombre });
+          if (!estadoDrive.historiales[id]) estadoDrive.historiales[id] = [];
+          cambio = true;
+        }
+      });
+      if (cambio) {
+        guardarEstadoDrive(estadoDrive);
+        poblarSelectCarpetas();
+      }
     }
 
     function horaActual() {
       return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     }
 
-    function guardarMensajeEnHilo(hiloId, item) {
-      if (!almacen.historiales[hiloId]) almacen.historiales[hiloId] = [];
-      almacen.historiales[hiloId].push(item);
-      almacen.historiales[hiloId] = almacen.historiales[hiloId].slice(-120);
-      guardarEstadoAlmacen(almacen);
+    function guardarMensaje(carpetaId, item) {
+      if (!estadoDrive.historiales[carpetaId]) estadoDrive.historiales[carpetaId] = [];
+      estadoDrive.historiales[carpetaId].push(item);
+      estadoDrive.historiales[carpetaId] = estadoDrive.historiales[carpetaId].slice(-120);
+      guardarEstadoDrive(estadoDrive);
     }
 
     function renderizarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "" }) {
@@ -564,18 +579,18 @@
       return div;
     }
 
-    function agregarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "", hiloId = hiloActualId }) {
+    function agregarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "", carpetaId = carpetaActualId }) {
       const hora = pie || horaActual();
-      guardarMensajeEnHilo(hiloId, { texto, imagenBase64, lado, pie: hora });
-      if (hiloId === hiloActualId) {
+      guardarMensaje(carpetaId, { texto, imagenBase64, lado, pie: hora });
+      if (carpetaId === carpetaActualId) {
         return renderizarBurbuja({ texto, imagenBase64, lado, pie: hora });
       }
       return null;
     }
 
-    function cargarHistorialHilo() {
+    function cargarHistorialCarpeta() {
       mensajesEl.innerHTML = "";
-      const lista = almacen.historiales[hiloActualId] || [];
+      const lista = estadoDrive.historiales[carpetaActualId] || [];
       if (lista.length === 0) {
         renderizarBurbuja({
           texto: "Lista. ¿Qué hacemos hoy?",
@@ -587,42 +602,14 @@
       lista.forEach((item) => renderizarBurbuja(item));
     }
 
-    function activarCarpeta(nuevoId) {
-      hiloActualId = nuevoId;
-      try {
-        localStorage.setItem(STORAGE_ACTIVE_THREAD_KEY, hiloActualId);
-      } catch (_) {}
-      poblarSelectHilos();
-      cargarHistorialHilo();
-      textoMensaje.focus();
-    }
-
     contextoEl.addEventListener("change", () => {
-      activarCarpeta(contextoEl.value);
-    });
-
-    btnNuevoHilo.addEventListener("click", () => {
-      const nombre = prompt("Nombre de la nueva carpeta:");
-      if (!nombre) return;
-      const limpio = nombre.trim();
-      if (!limpio) return;
-      const slug = limpio
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_|_$/g, "") || "carpeta";
-      const idUnico = almacen.historiales[slug] ? `${slug}_${Date.now().toString(36).slice(-3)}` : slug;
-      almacen.hilos.push({ id: idUnico, nombre: limpio });
-      almacen.historiales[idUnico] = [];
-      guardarEstadoAlmacen(almacen);
-      activarCarpeta(idUnico);
-    });
-
-    btnLimpiarHistorial.addEventListener("click", () => {
-      almacen.historiales[hiloActualId] = [];
-      guardarEstadoAlmacen(almacen);
-      cargarHistorialHilo();
+      carpetaActualId = contextoEl.value;
+      try {
+        localStorage.setItem(STORAGE_ACTIVE_DRIVE_KEY, carpetaActualId);
+      } catch (_) {}
+      actualizarSubtitulo(enviando ? "escribiendo..." : "");
+      cargarHistorialCarpeta();
+      textoMensaje.focus();
     });
 
     function abrirModal() {
@@ -704,22 +691,22 @@
 
       const imgEnviar = fotoAdjuntaBase64;
       const nomImgEnviar = fotoAdjuntaNombre;
-      const hiloDestino = hiloActualId;
-      const etiquetaDestino = nombreHiloActual();
+      const carpetaDestinoObj = carpetaActualObj();
+      const carpetaDestinoId = carpetaDestinoObj.id;
 
       agregarBurbuja({
         texto,
         imagenBase64: imgEnviar,
         lado: "out",
         pie: horaActual(),
-        hiloId: hiloDestino
+        carpetaId: carpetaDestinoId
       });
 
       textoMensaje.value = "";
       quitarAdjunto.click();
       enviando = true;
       btnEnviar.disabled = true;
-      actualizarSubtituloEstado("escribiendo...");
+      actualizarSubtitulo("escribiendo...");
 
       try {
         const resp = await fetch(WEBHOOK_URL, {
@@ -727,8 +714,8 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             session_id: sessionId,
-            hilo_id: hiloDestino,
-            hilo_etiqueta: etiquetaDestino,
+            carpeta_id: carpetaDestinoId,
+            carpeta_nombre: carpetaDestinoObj.nombre,
             mensaje: texto,
             imagen_base64: imgEnviar || null,
             imagen_nombre: nomImgEnviar || null,
@@ -740,6 +727,7 @@
         let respuestaTexto = raw;
         try {
           const data = JSON.parse(raw);
+          sincronizarCarpetasDesdeDrive(data.carpetas || data.folders);
           respuestaTexto =
             data.respuesta ||
             data.reply ||
@@ -752,25 +740,25 @@
           texto: respuestaTexto || "Recibido.",
           lado: "in",
           pie: horaActual(),
-          hiloId: hiloDestino
+          carpetaId: carpetaDestinoId
         });
       } catch (err) {
         agregarBurbuja({
           texto: "Sin conexión con el servidor: " + err.message,
           lado: "in",
           pie: horaActual(),
-          hiloId: hiloDestino
+          carpetaId: carpetaDestinoId
         });
       } finally {
         enviando = false;
         btnEnviar.disabled = false;
-        actualizarSubtituloEstado();
+        actualizarSubtitulo();
         textoMensaje.focus();
       }
     });
 
-    poblarSelectHilos();
-    cargarHistorialHilo();
+    poblarSelectCarpetas();
+    cargarHistorialCarpeta();
   </script>
 </body>
 </html>
