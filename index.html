@@ -254,7 +254,7 @@
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(17, 27, 33, 0.85);
+      background: rgba(17, 27, 33, 0.72);
       z-index: 50;
       align-items: center;
       justify-content: center;
@@ -267,26 +267,39 @@
 
     .photo-card {
       width: 100%;
-      max-width: 380px;
-      background: #ffffff;
-      border-radius: 18px;
-      padding: 16px;
+      max-width: 360px;
+      background: #efeae2;
+      border-radius: 14px;
+      overflow: hidden;
       text-align: center;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 18px 40px rgba(17, 27, 33, 0.35);
+    }
+
+    .photo-card-top {
+      background: var(--wa-header);
+      color: #ffffff;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .photo-card-body {
+      padding: 14px;
     }
 
     .photo-card img {
       width: 100%;
-      max-height: 320px;
+      max-height: 300px;
       object-fit: cover;
-      border-radius: 14px;
+      border-radius: 10px;
       display: block;
     }
 
     .motivo-texto {
       margin: 12px 0 14px;
-      font-size: 0.94rem;
-      font-weight: 600;
+      font-size: 0.95rem;
+      font-style: italic;
+      font-weight: 500;
       color: var(--ink);
       line-height: 1.35;
     }
@@ -298,12 +311,12 @@
     }
 
     .btn-secondary {
-      border: 1px solid #cfd8dc;
-      background: #f5f7f8;
+      border: 1px solid #c5cfd4;
+      background: #ffffff;
       color: var(--ink);
-      border-radius: 12px;
-      padding: 9px 14px;
-      font-size: 0.86rem;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -312,9 +325,9 @@
       border: none;
       background: var(--wa-send);
       color: #ffffff;
-      border-radius: 12px;
-      padding: 9px 16px;
-      font-size: 0.86rem;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -368,13 +381,16 @@
 
   <div id="modalFotoGaby" class="photo-modal" role="dialog" aria-modal="true">
     <div class="photo-card">
-      <img id="fotoGrandeGaby" src="./gaby.jpg" alt="Gaby" />
-      <div id="fraseMotivadora" class="motivo-texto"></div>
-      <div class="modal-actions">
-        <button id="cambiarFotoBtn" type="button" class="btn-secondary">Cambiar foto</button>
-        <button id="cerrarModalBtn" type="button" class="btn-primary">Cerrar</button>
+      <div class="photo-card-top">Gaby</div>
+      <div class="photo-card-body">
+        <img id="fotoGrandeGaby" src="./gaby.jpg" alt="Gaby" />
+        <div id="fraseMotivadora" class="motivo-texto"></div>
+        <div class="modal-actions">
+          <button id="cambiarFotoBtn" type="button" class="btn-secondary">Cambiar foto</button>
+          <button id="cerrarModalBtn" type="button" class="btn-primary">Cerrar</button>
+        </div>
+        <input id="fotoGabyInput" type="file" accept="image/*" hidden />
       </div>
-      <input id="fotoGabyInput" type="file" accept="image/*" hidden />
     </div>
   </div>
 
@@ -382,9 +398,9 @@
     const WEBHOOK_URL = "https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-operativa";
     const STORAGE_AVATAR_KEY = "kyndum_gaby_avatar_data";
     const FRASES_MOTIVACION = [
-      "Paso a paso, todo avanza. Hoy es buen día para cerrar pendientes.",
-      "Un movimiento constante construye resultados grandes. ¿Qué sigue?",
-      "Enfoque claro y ritmo firme: ya estamos en marcha."
+      "Lo esencial pesa poco; lo constante lo mueve todo.",
+      "Claridad primero, prisa después.",
+      "Menos ruido, más dirección."
     ];
     const sessionId = "cel-" + Math.random().toString(36).slice(2, 10);
 
