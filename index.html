@@ -7,7 +7,6 @@
   <style>
     :root {
       --wa-header: #075e54;
-      --wa-accent: #128c7e;
       --wa-send: #00a884;
       --wa-bg: #efeae2;
       --wa-out: #d9fdd3;
@@ -30,13 +29,14 @@
 
     .wa-shell {
       width: 100%;
-      max-width: 600px;
+      max-width: 460px;
       height: 100%;
       display: flex;
       flex-direction: column;
       background: var(--wa-bg);
       box-shadow: 0 8px 28px rgba(17, 27, 33, 0.16);
       overflow: hidden;
+      position: relative;
     }
 
     .wa-header {
@@ -49,38 +49,23 @@
       flex-shrink: 0;
     }
 
-    .wa-avatar-wrap {
-      position: relative;
+    .wa-avatar-btn {
       width: 44px;
       height: 44px;
-      flex-shrink: 0;
+      padding: 0;
+      border: 1.5px solid rgba(255, 255, 255, 0.5);
+      border-radius: 50%;
+      background: #ffffff;
+      overflow: hidden;
       cursor: pointer;
+      flex-shrink: 0;
     }
 
     .wa-avatar {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
+      width: 100%;
+      height: 100%;
       object-fit: cover;
-      background: #ffffff;
-      border: 1.5px solid rgba(255, 255, 255, 0.45);
       display: block;
-    }
-
-    .wa-avatar-badge {
-      position: absolute;
-      right: -2px;
-      bottom: -2px;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: var(--wa-send);
-      color: #ffffff;
-      font-size: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 1.5px solid var(--wa-header);
     }
 
     .wa-peer {
@@ -92,9 +77,6 @@
       font-size: 1rem;
       font-weight: 600;
       line-height: 1.2;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .wa-peer-status {
@@ -131,11 +113,12 @@
     }
 
     .bubble {
-      max-width: 82%;
-      padding: 8px 10px 6px;
+      width: fit-content;
+      max-width: 68%;
+      padding: 7px 11px 6px;
       border-radius: 10px;
-      font-size: 0.94rem;
-      line-height: 1.4;
+      font-size: 0.92rem;
+      line-height: 1.38;
       box-shadow: 0 1px 1px rgba(17, 27, 33, 0.12);
       white-space: pre-wrap;
       word-break: break-word;
@@ -156,9 +139,9 @@
     .bubble img.adjunto {
       display: block;
       max-width: 100%;
-      max-height: 240px;
+      max-height: 220px;
       border-radius: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
       object-fit: cover;
     }
 
@@ -166,7 +149,7 @@
       font-size: 0.68rem;
       color: var(--muted);
       text-align: right;
-      margin-top: 3px;
+      margin-top: 2px;
     }
 
     .preview-strip {
@@ -183,15 +166,15 @@
     }
 
     .preview-strip img {
-      width: 48px;
-      height: 48px;
+      width: 44px;
+      height: 44px;
       object-fit: cover;
       border-radius: 8px;
     }
 
     .preview-strip span {
       flex: 1;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       color: var(--muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -224,7 +207,7 @@
       border: none;
       background: transparent;
       color: #54656f;
-      font-size: 1.2rem;
+      font-size: 1.15rem;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -238,7 +221,7 @@
       border-radius: 20px;
       padding: 10px 14px;
       font-family: inherit;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       background: #ffffff;
       color: var(--ink);
       resize: none;
@@ -247,13 +230,13 @@
     }
 
     .send-btn {
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
       border: none;
       background: var(--wa-send);
       color: #ffffff;
-      font-size: 1.05rem;
+      font-size: 1rem;
       font-weight: 700;
       cursor: pointer;
       display: flex;
@@ -266,12 +249,81 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+
+    .photo-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 27, 33, 0.85);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .photo-modal.open {
+      display: flex;
+    }
+
+    .photo-card {
+      width: 100%;
+      max-width: 380px;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .photo-card img {
+      width: 100%;
+      max-height: 320px;
+      object-fit: cover;
+      border-radius: 14px;
+      display: block;
+    }
+
+    .motivo-texto {
+      margin: 12px 0 14px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .btn-secondary {
+      border: 1px solid #cfd8dc;
+      background: #f5f7f8;
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      border: none;
+      background: var(--wa-send);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 9px 16px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <div class="wa-shell">
     <header class="wa-header">
-      <label class="wa-avatar-wrap" title="Cambiar foto de Gaby">
+      <button id="abrirFotoBtn" type="button" class="wa-avatar-btn" title="Ver foto de Gaby">
         <img
           id="gabyPhoto"
           class="wa-avatar"
@@ -279,9 +331,7 @@
           alt="Gaby"
           onerror="this.src='https://api.dicebear.com/9.x/adventurer/svg?seed=Gaby&backgroundColor=d9fdd3'"
         />
-        <span class="wa-avatar-badge">✎</span>
-        <input id="fotoGabyInput" type="file" accept="image/*" hidden />
-      </label>
+      </button>
 
       <div class="wa-peer">
         <div class="wa-peer-name">Gaby</div>
@@ -297,7 +347,7 @@
 
     <main id="mensajes" class="wa-messages">
       <div class="bubble in">
-        Lista para coordinar tus proyectos. Escríbeme o adjunta una foto.
+        Lista. ¿Qué avanzamos hoy?
         <div class="bubble-time">ahora</div>
       </div>
     </main>
@@ -316,12 +366,35 @@
     </form>
   </div>
 
+  <div id="modalFotoGaby" class="photo-modal" role="dialog" aria-modal="true">
+    <div class="photo-card">
+      <img id="fotoGrandeGaby" src="./gaby.jpg" alt="Gaby" />
+      <div id="fraseMotivadora" class="motivo-texto"></div>
+      <div class="modal-actions">
+        <button id="cambiarFotoBtn" type="button" class="btn-secondary">Cambiar foto</button>
+        <button id="cerrarModalBtn" type="button" class="btn-primary">Cerrar</button>
+      </div>
+      <input id="fotoGabyInput" type="file" accept="image/*" hidden />
+    </div>
+  </div>
+
   <script>
     const WEBHOOK_URL = "https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-operativa";
     const STORAGE_AVATAR_KEY = "kyndum_gaby_avatar_data";
+    const FRASES_MOTIVACION = [
+      "Paso a paso, todo avanza. Hoy es buen día para cerrar pendientes.",
+      "Un movimiento constante construye resultados grandes. ¿Qué sigue?",
+      "Enfoque claro y ritmo firme: ya estamos en marcha."
+    ];
     const sessionId = "cel-" + Math.random().toString(36).slice(2, 10);
 
+    const abrirFotoBtn = document.getElementById("abrirFotoBtn");
     const gabyPhotoEl = document.getElementById("gabyPhoto");
+    const modalFotoGaby = document.getElementById("modalFotoGaby");
+    const fotoGrandeGaby = document.getElementById("fotoGrandeGaby");
+    const fraseMotivadora = document.getElementById("fraseMotivadora");
+    const cambiarFotoBtn = document.getElementById("cambiarFotoBtn");
+    const cerrarModalBtn = document.getElementById("cerrarModalBtn");
     const fotoGabyInput = document.getElementById("fotoGabyInput");
     const estadoEl = document.getElementById("estadoGaby");
     const contextoEl = document.getElementById("contextoSelect");
@@ -342,6 +415,7 @@
     const avatarGuardado = localStorage.getItem(STORAGE_AVATAR_KEY);
     if (avatarGuardado) {
       gabyPhotoEl.src = avatarGuardado;
+      fotoGrandeGaby.src = avatarGuardado;
     }
 
     function horaActual() {
@@ -376,6 +450,25 @@
       return div;
     }
 
+    abrirFotoBtn.addEventListener("click", () => {
+      fotoGrandeGaby.src = gabyPhotoEl.src;
+      fraseMotivadora.textContent =
+        FRASES_MOTIVACION[Math.floor(Math.random() * FRASES_MOTIVACION.length)];
+      modalFotoGaby.classList.add("open");
+    });
+
+    cerrarModalBtn.addEventListener("click", () => {
+      modalFotoGaby.classList.remove("open");
+    });
+
+    modalFotoGaby.addEventListener("click", (e) => {
+      if (e.target === modalFotoGaby) {
+        modalFotoGaby.classList.remove("open");
+      }
+    });
+
+    cambiarFotoBtn.addEventListener("click", () => fotoGabyInput.click());
+
     function leerArchivoComoDataURL(file, cb) {
       const reader = new FileReader();
       reader.onload = () => cb(reader.result);
@@ -387,6 +480,7 @@
       if (!file) return;
       leerArchivoComoDataURL(file, (dataUrl) => {
         gabyPhotoEl.src = dataUrl;
+        fotoGrandeGaby.src = dataUrl;
         try {
           localStorage.setItem(STORAGE_AVATAR_KEY, dataUrl);
         } catch (_) {}
