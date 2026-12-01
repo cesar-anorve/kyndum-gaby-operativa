@@ -106,7 +106,7 @@
       font-size: 0.78rem;
       font-weight: 500;
       outline: none;
-      max-width: 170px;
+      max-width: 180px;
     }
 
     .wa-ctx-select option {
@@ -374,7 +374,7 @@
         <div id="estadoGaby" class="wa-peer-status">Asistente personal, en línea</div>
       </div>
 
-      <select id="contextoSelect" class="wa-ctx-select" aria-label="Carpeta de cliente"></select>
+      <select id="contextoSelect" class="wa-ctx-select" aria-label="Cliente"></select>
     </header>
 
     <main id="mensajes" class="wa-messages"></main>
@@ -411,8 +411,8 @@
   <script>
     const WEBHOOK_URL = "https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-operativa";
     const STORAGE_AVATAR_KEY = "kyndum_gaby_avatar_data";
-    const STORAGE_DRIVE_KEY = "kyndum_gaby_drive_clientes_v1";
-    const STORAGE_ACTIVE_DRIVE_KEY = "kyndum_gaby_active_cliente_v1";
+    const STORAGE_DRIVE_KEY = "kyndum_gaby_02_clientes_v1";
+    const STORAGE_ACTIVE_DRIVE_KEY = "kyndum_gaby_active_02_cliente_v1";
     const FRASE_FIJA = "Calma, foco y avance.";
     const sessionId = "cel-" + Math.random().toString(36).slice(2, 10);
 
@@ -449,12 +449,12 @@
       fotoGrandeGaby.src = avatarGuardado;
     }
 
-    function limpiarNombreCliente(texto) {
-      const sinNumero = String(texto || "")
-        .trim()
-        .replace(/^\d+[\s._\-–—:)]*/g, "")
-        .trim();
-      return sinNumero || "General";
+    function soloNombreCliente(texto) {
+      let limpio = String(texto || "").trim();
+      limpio = limpio.replace(/^(?:\d+[\s._\-–—·:)]*)+/g, "").trim();
+      limpio = limpio.replace(/^(?:KNDM|KYNDUM)[\s._\-–—·:)]*/i, "").trim();
+      limpio = limpio.replace(/^(?:\d+[\s._\-–—·:)]*)+/g, "").trim();
+      return limpio || "Cliente";
     }
 
     function slugCliente(nombreLimpio) {
@@ -464,44 +464,39 @@
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_|_$/g, "") || "general";
+        .replace(/^_|_$/g, "") || "cliente";
     }
 
-    function leerEstadoDrive() {
+    function leerEstadoClientes() {
       try {
         const raw = localStorage.getItem(STORAGE_DRIVE_KEY);
         const parsed = raw ? JSON.parse(raw) : null;
-        if (parsed && typeof parsed === "object" && Array.isArray(parsed.carpetas) && parsed.historiales) {
-          parsed.carpetas = parsed.carpetas
-            .filter((c) => c && c.id !== "drive_general")
-            .map((c) => {
-              const nombreLimpio = limpiarNombreCliente(c.nombre);
-              return {
-                id: c.id,
-                nombre: nombreLimpio,
-                nombreOriginal: c.nombreOriginal || c.nombre
-              };
-            });
+        if (parsed && typeof parsed === "object" && Array.isArray(parsed.clientes) && parsed.historiales) {
+          parsed.clientes = parsed.clientes.map((c) => ({
+            id: c.id,
+            nombre: soloNombreCliente(c.nombre),
+            nombreOriginal: c.nombreOriginal || c.nombre
+          }));
           return parsed;
         }
       } catch (_) {}
-      return { carpetas: [], historiales: {} };
+      return { clientes: [], historiales: {} };
     }
 
-    function guardarEstadoDrive(estado) {
+    function guardarEstadoClientes(estado) {
       try {
         localStorage.setItem(STORAGE_DRIVE_KEY, JSON.stringify(estado));
       } catch (_) {}
     }
 
-    let estadoDrive = leerEstadoDrive();
-    let carpetaActualId = localStorage.getItem(STORAGE_ACTIVE_DRIVE_KEY) || "";
-    if (!estadoDrive.carpetas.some((c) => c.id === carpetaActualId)) {
-      carpetaActualId = estadoDrive.carpetas[0] ? estadoDrive.carpetas[0].id : "";
+    let estadoClientes = leerEstadoClientes();
+    let clienteActualId = localStorage.getItem(STORAGE_ACTIVE_DRIVE_KEY) || "";
+    if (!estadoClientes.clientes.some((c) => c.id === clienteActualId)) {
+      clienteActualId = estadoClientes.clientes[0] ? estadoClientes.clientes[0].id : "";
     }
 
-    function carpetaActualObj() {
-      return estadoDrive.carpetas.find((c) => c.id === carpetaActualId) || null;
+    function clienteActualObj() {
+      return estadoClientes.clientes.find((c) => c.id === clienteActualId) || null;
     }
 
     function actualizarSubtitulo(extra = "") {
@@ -510,9 +505,9 @@
         : "Asistente personal, en línea";
     }
 
-    function poblarSelectCarpetas() {
+    function poblarSelectClientes() {
       contextoEl.innerHTML = "";
-      if (estadoDrive.carpetas.length === 0) {
+      if (estadoClientes.clientes.length === 0) {
         const opt = document.createElement("option");
         opt.value = "";
         opt.textContent = "Sin carpetas";
@@ -520,21 +515,21 @@
         contextoEl.disabled = true;
       } else {
         contextoEl.disabled = false;
-        estadoDrive.carpetas.forEach((c) => {
+        estadoClientes.clientes.forEach((c) => {
           const opt = document.createElement("option");
           opt.value = c.id;
           opt.textContent = c.nombre;
-          if (c.id === carpetaActualId) opt.selected = true;
+          if (c.id === clienteActualId) opt.selected = true;
           contextoEl.appendChild(opt);
         });
       }
       actualizarSubtitulo(enviando ? "escribiendo..." : "");
     }
 
-    function sincronizarCarpetasDesdeDrive(lista) {
+    function sincronizarClientesDesdeDrive(lista) {
       if (!Array.isArray(lista)) return;
-      const limpias = [];
-      const historialesActualizados = {};
+      const filtrados = [];
+      const historialesNuevos = {};
 
       lista.forEach((item) => {
         const nombreOriginal = typeof item === "string"
@@ -542,44 +537,44 @@
           : String((item && (item.nombre || item.name || item.title)) || "").trim();
         if (!nombreOriginal) return;
 
-        const nombre = limpiarNombreCliente(nombreOriginal);
+        const nombre = soloNombreCliente(nombreOriginal);
         const id = typeof item === "object" && item && item.id
           ? String(item.id)
           : slugCliente(nombre);
 
-        if (!limpias.some((c) => c.id === id || c.nombre.toLowerCase() === nombre.toLowerCase())) {
-          limpias.push({ id, nombre, nombreOriginal });
-          historialesActualizados[id] = estadoDrive.historiales[id] || [];
+        if (!filtrados.some((c) => c.id === id || c.nombre.toLowerCase() === nombre.toLowerCase())) {
+          filtrados.push({ id, nombre, nombreOriginal });
+          historialesNuevos[id] = estadoClientes.historiales[id] || [];
         }
       });
 
-      estadoDrive = {
-        carpetas: limpias,
-        historiales: historialesActualizados
+      estadoClientes = {
+        clientes: filtrados,
+        historiales: historialesNuevos
       };
 
-      if (!estadoDrive.carpetas.some((c) => c.id === carpetaActualId)) {
-        carpetaActualId = estadoDrive.carpetas[0] ? estadoDrive.carpetas[0].id : "";
+      if (!estadoClientes.clientes.some((c) => c.id === clienteActualId)) {
+        clienteActualId = estadoClientes.clientes[0] ? estadoClientes.clientes[0].id : "";
         try {
-          localStorage.setItem(STORAGE_ACTIVE_DRIVE_KEY, carpetaActualId);
+          localStorage.setItem(STORAGE_ACTIVE_DRIVE_KEY, clienteActualId);
         } catch (_) {}
       }
 
-      guardarEstadoDrive(estadoDrive);
-      poblarSelectCarpetas();
-      cargarHistorialCarpeta();
+      guardarEstadoClientes(estadoClientes);
+      poblarSelectClientes();
+      cargarHistorialCliente();
     }
 
     function horaActual() {
       return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     }
 
-    function guardarMensaje(carpetaId, item) {
-      if (!carpetaId) return;
-      if (!estadoDrive.historiales[carpetaId]) estadoDrive.historiales[carpetaId] = [];
-      estadoDrive.historiales[carpetaId].push(item);
-      estadoDrive.historiales[carpetaId] = estadoDrive.historiales[carpetaId].slice(-120);
-      guardarEstadoDrive(estadoDrive);
+    function guardarMensaje(clienteId, item) {
+      if (!clienteId) return;
+      if (!estadoClientes.historiales[clienteId]) estadoClientes.historiales[clienteId] = [];
+      estadoClientes.historiales[clienteId].push(item);
+      estadoClientes.historiales[clienteId] = estadoClientes.historiales[clienteId].slice(-120);
+      guardarEstadoClientes(estadoClientes);
     }
 
     function renderizarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "" }) {
@@ -610,18 +605,18 @@
       return div;
     }
 
-    function agregarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "", carpetaId = carpetaActualId }) {
+    function agregarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "", clienteId = clienteActualId }) {
       const hora = pie || horaActual();
-      guardarMensaje(carpetaId, { texto, imagenBase64, lado, pie: hora });
-      if (carpetaId === carpetaActualId) {
+      guardarMensaje(clienteId, { texto, imagenBase64, lado, pie: hora });
+      if (clienteId === clienteActualId) {
         return renderizarBurbuja({ texto, imagenBase64, lado, pie: hora });
       }
       return null;
     }
 
-    function cargarHistorialCarpeta() {
+    function cargarHistorialCliente() {
       mensajesEl.innerHTML = "";
-      const lista = (carpetaActualId && estadoDrive.historiales[carpetaActualId]) || [];
+      const lista = (clienteActualId && estadoClientes.historiales[clienteActualId]) || [];
       if (lista.length === 0) {
         renderizarBurbuja({
           texto: "Lista. ¿Qué hacemos hoy?",
@@ -634,12 +629,12 @@
     }
 
     contextoEl.addEventListener("change", () => {
-      carpetaActualId = contextoEl.value;
+      clienteActualId = contextoEl.value;
       try {
-        localStorage.setItem(STORAGE_ACTIVE_DRIVE_KEY, carpetaActualId);
+        localStorage.setItem(STORAGE_ACTIVE_DRIVE_KEY, clienteActualId);
       } catch (_) {}
       actualizarSubtitulo(enviando ? "escribiendo..." : "");
-      cargarHistorialCarpeta();
+      cargarHistorialCliente();
       textoMensaje.focus();
     });
 
@@ -722,9 +717,9 @@
 
       const imgEnviar = fotoAdjuntaBase64;
       const nomImgEnviar = fotoAdjuntaNombre;
-      const actualObj = carpetaActualObj();
-      const carpetaDestinoId = actualObj ? actualObj.id : "";
-      const carpetaDestinoNombre = actualObj ? actualObj.nombre : "";
+      const actualObj = clienteActualObj();
+      const clienteDestinoId = actualObj ? actualObj.id : "";
+      const clienteDestinoNombre = actualObj ? actualObj.nombre : "";
       const carpetaDriveOriginal = actualObj ? (actualObj.nombreOriginal || actualObj.nombre) : "";
 
       agregarBurbuja({
@@ -732,7 +727,7 @@
         imagenBase64: imgEnviar,
         lado: "out",
         pie: horaActual(),
-        carpetaId: carpetaDestinoId
+        clienteId: clienteDestinoId
       });
 
       textoMensaje.value = "";
@@ -747,9 +742,10 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             session_id: sessionId,
-            carpeta_id: carpetaDestinoId,
-            carpeta_nombre: carpetaDestinoNombre,
+            cliente_id: clienteDestinoId,
+            cliente_nombre: clienteDestinoNombre,
             carpeta_drive_original: carpetaDriveOriginal,
+            carpeta_padre: "02 · CLIENTES",
             mensaje: texto,
             imagen_base64: imgEnviar || null,
             imagen_nombre: nomImgEnviar || null,
@@ -762,7 +758,7 @@
         try {
           const data = JSON.parse(raw);
           if (Array.isArray(data.carpetas) || Array.isArray(data.folders)) {
-            sincronizarCarpetasDesdeDrive(data.carpetas || data.folders);
+            sincronizarClientesDesdeDrive(data.carpetas || data.folders);
           }
           respuestaTexto =
             data.respuesta ||
@@ -776,14 +772,14 @@
           texto: respuestaTexto || "Recibido.",
           lado: "in",
           pie: horaActual(),
-          carpetaId: carpetaDestinoId
+          clienteId: clienteDestinoId
         });
       } catch (err) {
         agregarBurbuja({
           texto: "Sin conexión con el servidor: " + err.message,
           lado: "in",
           pie: horaActual(),
-          carpetaId: carpetaDestinoId
+          clienteId: clienteDestinoId
         });
       } finally {
         enviando = false;
@@ -793,8 +789,8 @@
       }
     });
 
-    poblarSelectCarpetas();
-    cargarHistorialCarpeta();
+    poblarSelectClientes();
+    cargarHistorialCliente();
   </script>
 </body>
 </html>
