@@ -2,795 +2,1149 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gaby</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gaby · Kyndum Núcleo Operativo</title>
   <style>
     :root {
-      --wa-header: #075e54;
-      --wa-send: #00a884;
-      --wa-bg: #efeae2;
-      --wa-out: #d9fdd3;
-      --wa-in: #ffffff;
-      --ink: #111b21;
-      --muted: #667781;
+      --bg-outer: #d9dbd6;
+      --bg-chat: #efeae2;
+      --header-bg: #115e59;
+      --header-text: #ffffff;
+      --bubble-gaby: #ffffff;
+      --bubble-user: #d9fdd3;
+      --text-main: #111827;
+      --text-muted: #6b7280;
+      --accent: #0f766e;
+      --accent-strong: #115e59;
+      --danger: #b91c1c;
+      --border: #e5e7eb;
+      --surface: #ffffff;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
     }
 
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html, body {
       margin: 0;
       padding: 0;
-      height: 100dvh;
-      overflow: hidden;
+      height: 100%;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: #d1d7db;
-      color: var(--ink);
+      background: var(--bg-outer);
+      color: var(--text-main);
     }
 
-    body {
+    .app-shell {
       display: flex;
       justify-content: center;
-    }
-
-    body.modal-abierto {
-      touch-action: none;
-    }
-
-    .wa-shell {
-      width: 100%;
-      max-width: 600px;
+      align-items: stretch;
       height: 100dvh;
+      width: 100%;
+      background: var(--bg-outer);
+    }
+
+    .chat-frame {
       display: flex;
       flex-direction: column;
-      background: var(--wa-bg);
-      box-shadow: 0 8px 28px rgba(17, 27, 33, 0.16);
-      overflow: hidden;
+      width: 100%;
+      max-width: 540px;
+      height: 100%;
+      background: var(--bg-chat);
+      box-shadow: var(--shadow);
       position: relative;
+      overflow: hidden;
     }
 
-    .wa-header {
-      background: var(--wa-header);
-      color: #ffffff;
-      padding: 10px 14px;
+    @media (min-width: 640px) {
+      .app-shell {
+        padding: 12px;
+      }
+      .chat-frame {
+        border-radius: 14px;
+        height: 100%;
+      }
+    }
+
+    /* Encabezado */
+    .topbar {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 10px;
+      padding: 10px 14px;
+      background: var(--header-bg);
+      color: var(--header-text);
+      z-index: 10;
       flex-shrink: 0;
     }
 
-    .wa-avatar-btn {
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      border: 1.5px solid rgba(255, 255, 255, 0.5);
+    .gaby-profile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .avatar-btn {
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
-      background: #ffffff;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      padding: 0;
       overflow: hidden;
+      background: #0d4b47;
       cursor: pointer;
       flex-shrink: 0;
     }
 
-    .wa-avatar {
+    .avatar-btn img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
     }
 
-    .wa-peer {
-      flex: 1;
+    .gaby-meta {
       min-width: 0;
     }
 
-    .wa-peer-name {
-      font-size: 1rem;
+    .gaby-name {
+      font-size: 15px;
       font-weight: 600;
       line-height: 1.2;
-    }
-
-    .wa-peer-status {
-      font-size: 0.76rem;
-      color: rgba(255, 255, 255, 0.85);
-      margin-top: 2px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .wa-ctx-select {
-      background: rgba(255, 255, 255, 0.16);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      border-radius: 16px;
-      padding: 6px 11px;
-      font-size: 0.78rem;
-      font-weight: 500;
-      outline: none;
-      max-width: 180px;
-    }
-
-    .wa-ctx-select option {
-      color: var(--ink);
-      background: #ffffff;
-    }
-
-    .wa-messages {
-      flex: 1;
-      overflow-y: auto;
-      padding: 14px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      background-color: var(--wa-bg);
-      background-image: radial-gradient(rgba(17, 27, 33, 0.05) 1px, transparent 0);
-      background-size: 18px 18px;
-    }
-
-    .bubble {
-      width: fit-content;
-      max-width: 68%;
-      padding: 7px 11px 6px;
-      border-radius: 10px;
-      font-size: 0.92rem;
-      line-height: 1.35;
-      box-shadow: 0 1px 1px rgba(17, 27, 33, 0.12);
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    .bubble.in {
-      align-self: flex-start;
-      background: var(--wa-in);
-      border-top-left-radius: 2px;
-    }
-
-    .bubble.out {
-      align-self: flex-end;
-      background: var(--wa-out);
-      border-top-right-radius: 2px;
-    }
-
-    .bubble img.adjunto {
-      display: block;
-      max-width: 100%;
-      max-height: 240px;
-      border-radius: 8px;
-      margin-bottom: 5px;
-      object-fit: contain;
-    }
-
-    .bubble-time {
-      font-size: 0.68rem;
-      color: var(--muted);
-      text-align: right;
-      margin-top: 2px;
-    }
-
-    .preview-strip {
-      display: none;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 12px;
-      background: #f0f2f5;
-      border-top: 1px solid #e2e6ea;
-    }
-
-    .preview-strip.active {
-      display: flex;
-    }
-
-    .preview-strip img {
-      width: 44px;
-      height: 44px;
-      object-fit: cover;
-      border-radius: 8px;
-    }
-
-    .preview-strip span {
-      flex: 1;
-      font-size: 0.8rem;
-      color: var(--muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .preview-clear {
-      background: none;
-      border: none;
-      color: #d93025;
-      font-weight: 700;
-      cursor: pointer;
-      font-size: 0.9rem;
-      padding: 4px 8px;
-    }
-
-    .wa-inputbar {
-      background: #f0f2f5;
-      padding: 8px 10px;
-      display: flex;
-      align-items: flex-end;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .icon-btn {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: none;
-      background: transparent;
-      color: #54656f;
-      font-size: 1.15rem;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .wa-inputbar textarea {
-      flex: 1;
-      border: none;
-      border-radius: 20px;
-      padding: 10px 14px;
-      font-family: inherit;
-      font-size: 0.94rem;
-      background: #ffffff;
-      color: var(--ink);
-      resize: none;
-      max-height: 110px;
-      outline: none;
-    }
-
-    .send-btn {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      border: none;
-      background: var(--wa-send);
-      color: #ffffff;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .send-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .photo-modal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(17, 27, 33, 0.72);
-      z-index: 50;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      overflow: hidden;
-      overscroll-behavior: contain;
-    }
-
-    .photo-modal.open {
-      display: flex;
-    }
-
-    .photo-card {
-      width: 100%;
-      max-width: 360px;
-      background: #efeae2;
-      border-radius: 14px;
-      overflow: hidden;
-      text-align: center;
-      box-shadow: 0 16px 36px rgba(17, 27, 33, 0.35);
-      flex-shrink: 0;
-    }
-
-    .photo-card-top {
-      background: var(--wa-header);
-      color: #ffffff;
-      padding: 9px 14px;
-      font-size: 0.9rem;
-      font-weight: 600;
-    }
-
-    .photo-card-body {
-      padding: 12px 14px 14px;
-    }
-
-    .photo-card img {
-      width: 100%;
-      height: auto;
-      max-height: 55dvh;
-      object-fit: contain;
-      background: #ffffff;
-      border-radius: 10px;
-      display: block;
-      margin: 0 auto;
-    }
-
-    .motivo-texto {
-      margin: 10px 0 12px;
-      font-size: 0.88rem;
-      font-style: italic;
-      font-weight: 600;
-      color: var(--ink);
+    .gaby-status {
+      font-size: 12px;
+      opacity: 0.88;
       line-height: 1.25;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .modal-actions {
-      display: flex;
-      gap: 10px;
-      justify-content: center;
-    }
-
-    .btn-secondary {
-      border: 1px solid #c5cfd4;
-      background: #ffffff;
-      color: var(--ink);
-      border-radius: 10px;
-      padding: 7px 13px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .btn-primary {
-      border: none;
-      background: var(--wa-send);
+    .folder-select {
+      background: rgba(255, 255, 255, 0.14);
       color: #ffffff;
-      border-radius: 10px;
-      padding: 7px 15px;
-      font-size: 0.82rem;
-      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      max-width: 150px;
+      outline: none;
       cursor: pointer;
+    }
+
+    .folder-select option {
+      color: var(--text-main);
+      background: var(--surface);
+    }
+
+    /* Mensajes */
+    .messages-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scroll-behavior: smooth;
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 85%;
+    }
+
+    .msg-row.gaby {
+      align-self: flex-start;
+    }
+
+    .msg-row.user {
+      align-self: flex-end;
+    }
+
+    .bubble {
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.45;
+      word-break: break-word;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
+      position: relative;
+    }
+
+    .msg-row.gaby .bubble {
+      background: var(--bubble-gaby);
+      border-top-left-radius: 2px;
+    }
+
+    .msg-row.user .bubble {
+      background: var(--bubble-user);
+      border-top-right-radius: 2px;
+    }
+
+    .msg-text {
+      white-space: pre-wrap;
+    }
+
+    .msg-text.collapsed {
+      display: -webkit-box;
+      -webkit-line-clamp: 6;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .expand-toggle {
+      margin-top: 6px;
+      background: transparent;
+      border: none;
+      padding: 2px 0;
+      color: var(--accent-strong);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .msg-attachments {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .msg-attachments img {
+      max-width: 220px;
+      max-height: 220px;
+      border-radius: 8px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .doc-chip-inline {
+      font-size: 12px;
+      background: rgba(0, 0, 0, 0.06);
+      padding: 5px 8px;
+      border-radius: 6px;
+    }
+
+    .msg-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      padding: 0 4px;
+    }
+
+    .msg-row.user .msg-meta {
+      text-align: right;
+    }
+
+    /* Barra de estado de grabación */
+    .recording-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: #fef2f2;
+      border-top: 1px solid #fecaca;
+      color: var(--danger);
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .recording-bar.active {
+      display: flex;
+    }
+
+    .rec-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .rec-pulse {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--danger);
+      animation: pulse 1.1s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(0.9); opacity: 0.65; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+
+    .rec-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stop-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1.5px solid var(--danger);
+      background: #ffffff;
+      color: var(--danger);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    /* Previsualización de adjuntos antes de enviar */
+    .staged-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #f9fafb;
+      border-top: 1px solid var(--border);
+    }
+
+    .staged-bar.has-items {
+      display: flex;
+    }
+
+    .staged-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--surface);
+      border: 1px solid #d1d5db;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--text-main);
+      max-width: 100%;
+    }
+
+    .staged-pill img {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .staged-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 190px;
+    }
+
+    .remove-pill-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 15px;
+      line-height: 1;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+
+    .remove-pill-btn:hover {
+      color: var(--danger);
+    }
+
+    /* Barra inferior */
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      padding: 8px 10px;
+      background: #f0f2f5;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #4b5563;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(0, 0, 0, 0.06);
+      color: var(--text-main);
+    }
+
+    .icon-btn.recording {
+      background: #fee2e2;
+      color: var(--danger);
+    }
+
+    .input-box {
+      flex: 1;
+      background: var(--surface);
+      border-radius: 20px;
+      border: 1px solid #d1d5db;
+      padding: 8px 13px;
+      display: flex;
+      align-items: flex-end;
+      min-height: 38px;
+      max-height: 150px;
+    }
+
+    .input-box textarea {
+      width: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--text-main);
+      max-height: 132px;
+      overflow-y: auto;
+      padding: 0;
+    }
+
+    .action-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.28);
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .action-circle:hover {
+      background: var(--accent-strong);
+    }
+
+    .action-circle:active {
+      transform: scale(0.96);
+    }
+
+    .action-circle.recording {
+      background: var(--danger);
+      box-shadow: 0 2px 6px rgba(185, 28, 28, 0.3);
+    }
+
+    /* Vista ampliada de Gaby */
+    .gaby-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.88);
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px;
+      z-index: 100;
+      color: #ffffff;
+    }
+
+    .gaby-modal.open {
+      display: flex;
+    }
+
+    .modal-top {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .modal-action-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .modal-photo-wrap {
+      flex: 1;
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 0;
+      overflow: hidden;
+    }
+
+    .modal-photo-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 14px;
+      object-fit: contain;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .modal-caption {
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #e5e7eb;
+      padding-bottom: 8px;
+    }
+
+    .hidden-input {
+      display: none;
     }
   </style>
 </head>
 <body>
-  <div class="wa-shell">
-    <header class="wa-header">
-      <button id="abrirFotoBtn" type="button" class="wa-avatar-btn" title="Ver foto de Gaby">
-        <img
-          id="gabyPhoto"
-          class="wa-avatar"
-          src="./gaby.jpg"
-          alt="Gaby"
-          onerror="this.src='https://api.dicebear.com/9.x/adventurer/svg?seed=Gaby&backgroundColor=d9fdd3'"
-        />
-      </button>
+  <div class="app-shell">
+    <div class="chat-frame">
+      <!-- Encabezado -->
+      <header class="topbar">
+        <div class="gaby-profile">
+          <button type="button" class="avatar-btn" id="openGabyModalBtn" title="Ampliar vista de Gaby">
+            <img id="gabyAvatarImg" src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=240&q=80" alt="Gaby" />
+          </button>
+          <div class="gaby-meta">
+            <div class="gaby-name">Gaby</div>
+            <div class="gaby-status" id="gabyStatus">Mentora operativa · Kyndum</div>
+          </div>
+        </div>
 
-      <div class="wa-peer">
-        <div class="wa-peer-name">Gaby</div>
-        <div id="estadoGaby" class="wa-peer-status">Asistente personal, en línea</div>
+        <select class="folder-select" id="folderSelect" aria-label="Seleccionar carpeta o cliente">
+          <option value="Nucleo_Operativo">Sin carpetas</option>
+        </select>
+      </header>
+
+      <!-- Área de conversación -->
+      <main class="messages-area" id="messagesArea">
+        <div class="msg-row gaby">
+          <div class="bubble">
+            <div class="msg-text">Lista. ¿Qué hacemos hoy?</div>
+          </div>
+          <div class="msg-meta">Gaby</div>
+        </div>
+      </main>
+
+      <!-- Barra de estado al grabar audio -->
+      <div class="recording-bar" id="recordingBar">
+        <div class="rec-indicator">
+          <span class="rec-pulse"></span>
+          <span id="recTimerText">Grabando audio… 00:00</span>
+        </div>
+        <div class="rec-actions">
+          <button type="button" class="stop-btn" id="stopRecBtn" title="Detener grabación">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+              <rect x="1.5" y="1.5" width="9" height="9" rx="1.5" />
+            </svg>
+          </button>
+        </div>
       </div>
 
-      <select id="contextoSelect" class="wa-ctx-select" aria-label="Cliente"></select>
-    </header>
+      <!-- Adjuntos listos antes de enviar -->
+      <div class="staged-bar" id="stagedBar"></div>
 
-    <main id="mensajes" class="wa-messages"></main>
+      <!-- Barra inferior -->
+      <footer class="composer">
+        <!-- Clip de documento / foto de documento -->
+        <button type="button" class="icon-btn" id="docBtn" title="Adjuntar documento o tomar foto">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+          </svg>
+        </button>
 
-    <div id="barraAdjunto" class="preview-strip">
-      <img id="miniaturaAdjunto" src="" alt="" />
-      <span id="nombreAdjunto"></span>
-      <button id="quitarAdjunto" type="button" class="preview-clear">✕</button>
+        <!-- Caja de texto expandible -->
+        <div class="input-box">
+          <textarea id="messageInput" rows="1" placeholder="Escribe un mensaje..."></textarea>
+        </div>
+
+        <!-- Botón de cámara / foto (visible cuando no hay texto escrito) -->
+        <button type="button" class="icon-btn" id="cameraBtn" title="Tomar foto o elegir imagen">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+        </button>
+
+        <!-- Botón principal: Micrófono (cuando está vacío) o Enviar con flecha inclinada (cuando hay texto) -->
+        <button type="button" class="action-circle" id="primaryActionBtn" title="Grabar audio">
+          <svg id="micIcon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3" />
+            <path d="M5 10a7 7 0 0 0 14 0" />
+            <line x1="12" y1="17" x2="12" y2="22" />
+          </svg>
+          <svg id="sendIcon" style="display:none;" width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M3.4 20.6L21.6 12 3.4 3.4l2.3 6.8L15 12l-9.3 1.8-2.3 6.8z" />
+          </svg>
+        </button>
+      </footer>
     </div>
-
-    <form id="formChat" class="wa-inputbar">
-      <button id="btnAdjuntar" type="button" class="icon-btn" title="Anexar foto">📎</button>
-      <input id="archivoAdjunto" type="file" accept="image/*" hidden />
-      <textarea id="textoMensaje" rows="1" placeholder="Mensaje"></textarea>
-      <button id="btnEnviar" type="submit" class="send-btn" title="Enviar">➤</button>
-    </form>
   </div>
 
-  <div id="modalFotoGaby" class="photo-modal" role="dialog" aria-modal="true">
-    <div class="photo-card">
-      <div class="photo-card-top">Gaby</div>
-      <div class="photo-card-body">
-        <img id="fotoGrandeGaby" src="./gaby.jpg" alt="Gaby" />
-        <div id="fraseMotivadora" class="motivo-texto">Calma, foco y avance.</div>
-        <div class="modal-actions">
-          <button id="cambiarFotoBtn" type="button" class="btn-secondary">Cambiar foto</button>
-          <button id="cerrarModalBtn" type="button" class="btn-primary">Cerrar</button>
-        </div>
-        <input id="fotoGabyInput" type="file" accept="image/*" hidden />
-      </div>
+  <!-- Inputs ocultos en memoria temporal -->
+  <input type="file" id="photoInput" class="hidden-input" accept="image/*" capture="environment" />
+  <input type="file" id="docInput" class="hidden-input" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md" capture="environment" />
+  <input type="file" id="avatarChangeInput" class="hidden-input" accept="image/*" />
+
+  <!-- Vista ampliada de Gaby -->
+  <div class="gaby-modal" id="gabyModal" role="dialog" aria-modal="true" aria-label="Vista ampliada de Gaby">
+    <div class="modal-top">
+      <button type="button" class="modal-action-btn" id="changeGabyPhotoBtn">Cambiar foto</button>
+      <button type="button" class="modal-action-btn" id="closeGabyModalBtn">Cerrar</button>
+    </div>
+    <div class="modal-photo-wrap">
+      <img id="modalGabyImg" src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=800&q=80" alt="Gaby ampliada" />
+    </div>
+    <div class="modal-caption">
+      Enfocamos lo que importa, sin paja ni rodeos, para que cada idea llegue lista al taller.
     </div>
   </div>
 
   <script>
     const WEBHOOK_URL = "https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-operativa";
-    const STORAGE_AVATAR_KEY = "kyndum_gaby_avatar_data";
-    const STORAGE_DRIVE_KEY = "kyndum_gaby_02_clientes_v1";
-    const STORAGE_ACTIVE_DRIVE_KEY = "kyndum_gaby_active_02_cliente_v1";
-    const FRASE_FIJA = "Calma, foco y avance.";
-    const sessionId = "cel-" + Math.random().toString(36).slice(2, 10);
+    const STORAGE_SESSION_KEY = "kndm_gaby_session_id";
+    const STORAGE_AVATAR_KEY = "kndm_gaby_custom_avatar";
 
-    const abrirFotoBtn = document.getElementById("abrirFotoBtn");
-    const gabyPhotoEl = document.getElementById("gabyPhoto");
-    const modalFotoGaby = document.getElementById("modalFotoGaby");
-    const fotoGrandeGaby = document.getElementById("fotoGrandeGaby");
-    const fraseMotivadora = document.getElementById("fraseMotivadora");
-    const cambiarFotoBtn = document.getElementById("cambiarFotoBtn");
-    const cerrarModalBtn = document.getElementById("cerrarModalBtn");
-    const fotoGabyInput = document.getElementById("fotoGabyInput");
-    const estadoEl = document.getElementById("estadoGaby");
-    const contextoEl = document.getElementById("contextoSelect");
-    const mensajesEl = document.getElementById("mensajes");
-    const barraAdjunto = document.getElementById("barraAdjunto");
-    const miniaturaAdjunto = document.getElementById("miniaturaAdjunto");
-    const nombreAdjunto = document.getElementById("nombreAdjunto");
-    const quitarAdjunto = document.getElementById("quitarAdjunto");
-    const btnAdjuntar = document.getElementById("btnAdjuntar");
-    const archivoAdjunto = document.getElementById("archivoAdjunto");
-    const formChat = document.getElementById("formChat");
-    const textoMensaje = document.getElementById("textoMensaje");
-    const btnEnviar = document.getElementById("btnEnviar");
+    const sessionId = (() => {
+      let id = localStorage.getItem(STORAGE_SESSION_KEY);
+      if (!id) {
+        id = "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem(STORAGE_SESSION_KEY, id);
+      }
+      return id;
+    })();
 
-    let fotoAdjuntaBase64 = "";
-    let fotoAdjuntaNombre = "";
-    let enviando = false;
+    const messagesArea = document.getElementById("messagesArea");
+    const messageInput = document.getElementById("messageInput");
+    const folderSelect = document.getElementById("folderSelect");
+    const gabyStatus = document.getElementById("gabyStatus");
 
-    fraseMotivadora.textContent = FRASE_FIJA;
+    const docBtn = document.getElementById("docBtn");
+    const cameraBtn = document.getElementById("cameraBtn");
+    const primaryActionBtn = document.getElementById("primaryActionBtn");
+    const micIcon = document.getElementById("micIcon");
+    const sendIcon = document.getElementById("sendIcon");
 
-    const avatarGuardado = localStorage.getItem(STORAGE_AVATAR_KEY);
-    if (avatarGuardado) {
-      gabyPhotoEl.src = avatarGuardado;
-      fotoGrandeGaby.src = avatarGuardado;
+    const photoInput = document.getElementById("photoInput");
+    const docInput = document.getElementById("docInput");
+    const avatarChangeInput = document.getElementById("avatarChangeInput");
+
+    const stagedBar = document.getElementById("stagedBar");
+    const recordingBar = document.getElementById("recordingBar");
+    const recTimerText = document.getElementById("recTimerText");
+    const stopRecBtn = document.getElementById("stopRecBtn");
+
+    const openGabyModalBtn = document.getElementById("openGabyModalBtn");
+    const closeGabyModalBtn = document.getElementById("closeGabyModalBtn");
+    const changeGabyPhotoBtn = document.getElementById("changeGabyPhotoBtn");
+    const gabyModal = document.getElementById("gabyModal");
+    const gabyAvatarImg = document.getElementById("gabyAvatarImg");
+    const modalGabyImg = document.getElementById("modalGabyImg");
+
+    // Estado en memoria temporal (no persiste archivos pesados en disco/galería)
+    let stagedPhoto = null;    // { name, mime, base64, previewUrl }
+    let stagedDocument = null; // { name, mime, base64, isImage, previewUrl }
+    let stagedAudio = null;    // { name, mime, base64, durationSec }
+
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+    let recSeconds = 0;
+    let recTimerInterval = null;
+    let sendAfterStop = false;
+
+    // Restaurar foto personalizada de Gaby si existe
+    const savedAvatar = localStorage.getItem(STORAGE_AVATAR_KEY);
+    if (savedAvatar) {
+      gabyAvatarImg.src = savedAvatar;
+      modalGabyImg.src = savedAvatar;
     }
 
-    function soloNombreCliente(texto) {
-      let limpio = String(texto || "").trim();
-      limpio = limpio.replace(/^(?:\d+[\s._\-–—·:)]*)+/g, "").trim();
-      limpio = limpio.replace(/^(?:KNDM|KYNDUM)[\s._\-–—·:)]*/i, "").trim();
-      limpio = limpio.replace(/^(?:\d+[\s._\-–—·:)]*)+/g, "").trim();
-      return limpio || "Cliente";
+    function autoResizeTextarea() {
+      messageInput.style.height = "auto";
+      messageInput.style.height = Math.min(messageInput.scrollHeight, 132) + "px";
+      syncPrimaryActionButton();
     }
 
-    function slugCliente(nombreLimpio) {
-      return String(nombreLimpio || "")
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_|_$/g, "") || "cliente";
+    function hasAnyContentToSend() {
+      return Boolean(
+        messageInput.value.trim() ||
+        stagedPhoto ||
+        stagedDocument ||
+        stagedAudio ||
+        isRecording
+      );
     }
 
-    function leerEstadoClientes() {
-      try {
-        const raw = localStorage.getItem(STORAGE_DRIVE_KEY);
-        const parsed = raw ? JSON.parse(raw) : null;
-        if (parsed && typeof parsed === "object" && Array.isArray(parsed.clientes) && parsed.historiales) {
-          parsed.clientes = parsed.clientes.map((c) => ({
-            id: c.id,
-            nombre: soloNombreCliente(c.nombre),
-            nombreOriginal: c.nombreOriginal || c.nombre
-          }));
-          return parsed;
-        }
-      } catch (_) {}
-      return { clientes: [], historiales: {} };
-    }
-
-    function guardarEstadoClientes(estado) {
-      try {
-        localStorage.setItem(STORAGE_DRIVE_KEY, JSON.stringify(estado));
-      } catch (_) {}
-    }
-
-    let estadoClientes = leerEstadoClientes();
-    let clienteActualId = localStorage.getItem(STORAGE_ACTIVE_DRIVE_KEY) || "";
-    if (!estadoClientes.clientes.some((c) => c.id === clienteActualId)) {
-      clienteActualId = estadoClientes.clientes[0] ? estadoClientes.clientes[0].id : "";
-    }
-
-    function clienteActualObj() {
-      return estadoClientes.clientes.find((c) => c.id === clienteActualId) || null;
-    }
-
-    function actualizarSubtitulo(extra = "") {
-      estadoEl.textContent = extra
-        ? `Asistente personal, ${extra}`
-        : "Asistente personal, en línea";
-    }
-
-    function poblarSelectClientes() {
-      contextoEl.innerHTML = "";
-      if (estadoClientes.clientes.length === 0) {
-        const opt = document.createElement("option");
-        opt.value = "";
-        opt.textContent = "Sin carpetas";
-        contextoEl.appendChild(opt);
-        contextoEl.disabled = true;
+    function syncPrimaryActionButton() {
+      const showSend = hasAnyContentToSend();
+      if (showSend) {
+        micIcon.style.display = "none";
+        sendIcon.style.display = "block";
+        primaryActionBtn.title = "Enviar";
       } else {
-        contextoEl.disabled = false;
-        estadoClientes.clientes.forEach((c) => {
-          const opt = document.createElement("option");
-          opt.value = c.id;
-          opt.textContent = c.nombre;
-          if (c.id === clienteActualId) opt.selected = true;
-          contextoEl.appendChild(opt);
+        micIcon.style.display = "block";
+        sendIcon.style.display = "none";
+        primaryActionBtn.title = "Grabar audio";
+      }
+      primaryActionBtn.classList.toggle("recording", isRecording);
+    }
+
+    function renderStagedAttachments() {
+      stagedBar.innerHTML = "";
+      const items = [];
+
+      if (stagedPhoto) {
+        items.push({
+          key: "photo",
+          label: stagedPhoto.name || "Foto",
+          thumb: stagedPhoto.previewUrl
         });
       }
-      actualizarSubtitulo(enviando ? "escribiendo..." : "");
-    }
+      if (stagedAudio) {
+        items.push({
+          key: "audio",
+          label: `Audio (${stagedAudio.durationSec}s)`,
+          thumb: ""
+        });
+      }
+      if (stagedDocument) {
+        items.push({
+          key: "doc",
+          label: stagedDocument.name || "Documento",
+          thumb: stagedDocument.isImage ? stagedDocument.previewUrl : ""
+        });
+      }
 
-    function sincronizarClientesDesdeDrive(lista) {
-      if (!Array.isArray(lista)) return;
-      const filtrados = [];
-      const historialesNuevos = {};
+      if (items.length === 0) {
+        stagedBar.classList.remove("has-items");
+        syncPrimaryActionButton();
+        return;
+      }
 
-      lista.forEach((item) => {
-        const nombreOriginal = typeof item === "string"
-          ? item.trim()
-          : String((item && (item.nombre || item.name || item.title)) || "").trim();
-        if (!nombreOriginal) return;
+      stagedBar.classList.add("has-items");
+      items.forEach((it) => {
+        const pill = document.createElement("div");
+        pill.className = "staged-pill";
 
-        const nombre = soloNombreCliente(nombreOriginal);
-        const id = typeof item === "object" && item && item.id
-          ? String(item.id)
-          : slugCliente(nombre);
-
-        if (!filtrados.some((c) => c.id === id || c.nombre.toLowerCase() === nombre.toLowerCase())) {
-          filtrados.push({ id, nombre, nombreOriginal });
-          historialesNuevos[id] = estadoClientes.historiales[id] || [];
+        if (it.thumb) {
+          const img = document.createElement("img");
+          img.src = it.thumb;
+          img.alt = it.label;
+          pill.appendChild(img);
         }
+
+        const span = document.createElement("span");
+        span.className = "staged-label";
+        span.textContent = it.label;
+        pill.appendChild(span);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "remove-pill-btn";
+        delBtn.innerHTML = "&times;";
+        delBtn.title = "Quitar adjunto";
+        delBtn.addEventListener("click", () => {
+          if (it.key === "photo") stagedPhoto = null;
+          if (it.key === "audio") stagedAudio = null;
+          if (it.key === "doc") stagedDocument = null;
+          renderStagedAttachments();
+        });
+
+        pill.appendChild(delBtn);
+        stagedBar.appendChild(pill);
       });
 
-      estadoClientes = {
-        clientes: filtrados,
-        historiales: historialesNuevos
+      syncPrimaryActionButton();
+    }
+
+    function clearTemporalAttachments() {
+      stagedPhoto = null;
+      stagedDocument = null;
+      stagedAudio = null;
+      photoInput.value = "";
+      docInput.value = "";
+      renderStagedAttachments();
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || "");
+          const base64 = res.includes(",") ? res.split(",")[1] : res;
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || "");
+          const base64 = res.includes(",") ? res.split(",")[1] : res;
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    // Cámara / Foto en memoria temporal (se puede unir con audio en el mismo envío)
+    cameraBtn.addEventListener("click", () => {
+      photoInput.click();
+    });
+
+    photoInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const base64 = await fileToBase64(file);
+      stagedPhoto = {
+        name: file.name || "foto_camara.jpg",
+        mime: file.type || "image/jpeg",
+        base64,
+        previewUrl: `data:${file.type || "image/jpeg"};base64,${base64}`
       };
+      renderStagedAttachments();
+    });
 
-      if (!estadoClientes.clientes.some((c) => c.id === clienteActualId)) {
-        clienteActualId = estadoClientes.clientes[0] ? estadoClientes.clientes[0].id : "";
-        try {
-          localStorage.setItem(STORAGE_ACTIVE_DRIVE_KEY, clienteActualId);
-        } catch (_) {}
+    // Documento o foto de documento desde celular
+    docBtn.addEventListener("click", () => {
+      docInput.click();
+    });
+
+    docInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const base64 = await fileToBase64(file);
+      const mime = file.type || "application/octet-stream";
+      const isImg = mime.startsWith("image/");
+      stagedDocument = {
+        name: file.name || "documento",
+        mime,
+        base64,
+        isImage: isImg,
+        previewUrl: isImg ? `data:${mime};base64,${base64}` : ""
+      };
+      renderStagedAttachments();
+    });
+
+    // Grabación de audio con un solo toque (sin dedo pegado)
+    function formatTimer(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    async function startRecording() {
+      if (isRecording) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        appendMessage("gaby", "Este navegador no permite grabar audio directamente.");
+        return;
       }
 
-      guardarEstadoClientes(estadoClientes);
-      poblarSelectClientes();
-      cargarHistorialCliente();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            audioChunks.push(ev.data);
+          }
+        };
+
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          clearInterval(recTimerInterval);
+          const finalSec = Math.max(1, recSeconds);
+          recSeconds = 0;
+          isRecording = false;
+          recordingBar.classList.remove("active");
+
+          const mime = mediaRecorder.mimeType || "audio/webm";
+          const blob = new Blob(audioChunks, { type: mime });
+          if (blob.size > 0) {
+            const base64 = await blobToBase64(blob);
+            stagedAudio = {
+              name: `nota_voz_${Date.now()}.webm`,
+              mime,
+              base64,
+              durationSec: finalSec
+            };
+          }
+
+          renderStagedAttachments();
+
+          if (sendAfterStop) {
+            sendAfterStop = false;
+            await dispatchPayload();
+          }
+        };
+
+        mediaRecorder.start();
+        isRecording = true;
+        recSeconds = 0;
+        recTimerText.textContent = `Grabando audio… ${formatTimer(0)}`;
+        recordingBar.classList.add("active");
+        syncPrimaryActionButton();
+
+        recTimerInterval = setInterval(() => {
+          recSeconds += 1;
+          recTimerText.textContent = `Grabando audio… ${formatTimer(recSeconds)}`;
+        }, 1000);
+      } catch (_) {
+        appendMessage("gaby", "No se pudo activar el micrófono. Revisa los permisos del navegador.");
+      }
     }
 
-    function horaActual() {
-      return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    function stopRecording(shouldSendAfter = false) {
+      if (!isRecording || !mediaRecorder) return;
+      sendAfterStop = shouldSendAfter;
+      if (mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
     }
 
-    function guardarMensaje(clienteId, item) {
-      if (!clienteId) return;
-      if (!estadoClientes.historiales[clienteId]) estadoClientes.historiales[clienteId] = [];
-      estadoClientes.historiales[clienteId].push(item);
-      estadoClientes.historiales[clienteId] = estadoClientes.historiales[clienteId].slice(-120);
-      guardarEstadoClientes(estadoClientes);
-    }
+    stopRecBtn.addEventListener("click", () => {
+      stopRecording(false);
+    });
 
-    function renderizarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "" }) {
-      const div = document.createElement("div");
-      div.className = `bubble ${lado}`;
+    primaryActionBtn.addEventListener("click", async () => {
+      if (isRecording) {
+        stopRecording(true);
+        return;
+      }
+      if (!hasAnyContentToSend()) {
+        await startRecording();
+        return;
+      }
+      await dispatchPayload();
+    });
 
-      if (imagenBase64) {
-        const img = document.createElement("img");
-        img.className = "adjunto";
-        img.src = imagenBase64;
-        img.alt = "";
-        div.appendChild(img);
+    messageInput.addEventListener("input", autoResizeTextarea);
+    messageInput.addEventListener("keydown", async (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        if (isRecording) {
+          stopRecording(true);
+        } else {
+          await dispatchPayload();
+        }
+      }
+    });
+
+    function appendMessage(role, text, attachments = []) {
+      const row = document.createElement("div");
+      row.className = `msg-row ${role}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+
+      const cleanText = String(text || "");
+      const isLong = cleanText.length > 360 || cleanText.split("\n").length > 7;
+
+      const textEl = document.createElement("div");
+      textEl.className = "msg-text" + (isLong ? " collapsed" : "");
+      textEl.textContent = cleanText;
+      bubble.appendChild(textEl);
+
+      if (isLong) {
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.className = "expand-toggle";
+        toggleBtn.textContent = "Ver más ▾";
+        toggleBtn.addEventListener("click", () => {
+          const isCollapsed = textEl.classList.toggle("collapsed");
+          toggleBtn.textContent = isCollapsed ? "Ver más ▾" : "Ver menos ▴";
+        });
+        bubble.appendChild(toggleBtn);
       }
 
-      if (texto) {
-        const span = document.createElement("span");
-        span.textContent = texto;
-        div.appendChild(span);
+      if (attachments.length > 0) {
+        const attWrap = document.createElement("div");
+        attWrap.className = "msg-attachments";
+
+        attachments.forEach((att) => {
+          if (att.previewUrl) {
+            const img = document.createElement("img");
+            img.src = att.previewUrl;
+            img.alt = att.name || "Adjunto";
+            attWrap.appendChild(img);
+          } else {
+            const chip = document.createElement("div");
+            chip.className = "doc-chip-inline";
+            chip.textContent = att.label || att.name || "Adjunto";
+            attWrap.appendChild(chip);
+          }
+        });
+
+        bubble.appendChild(attWrap);
       }
 
       const meta = document.createElement("div");
-      meta.className = "bubble-time";
-      meta.textContent = pie || horaActual();
-      div.appendChild(meta);
+      meta.className = "msg-meta";
+      meta.textContent = role === "user" ? "Tú" : "Gaby";
 
-      mensajesEl.appendChild(div);
-      mensajesEl.scrollTop = mensajesEl.scrollHeight;
-      return div;
+      row.appendChild(bubble);
+      row.appendChild(meta);
+      messagesArea.appendChild(row);
+      messagesArea.scrollTop = messagesArea.scrollHeight;
     }
 
-    function agregarBurbuja({ texto = "", imagenBase64 = "", lado = "out", pie = "", clienteId = clienteActualId }) {
-      const hora = pie || horaActual();
-      guardarMensaje(clienteId, { texto, imagenBase64, lado, pie: hora });
-      if (clienteId === clienteActualId) {
-        return renderizarBurbuja({ texto, imagenBase64, lado, pie: hora });
-      }
-      return null;
-    }
+    function updateFolders(folders) {
+      if (!Array.isArray(folders) || folders.length === 0) return;
+      const currentVal = folderSelect.value;
+      folderSelect.innerHTML = `<option value="Nucleo_Operativo">Sin carpetas</option>`;
 
-    function cargarHistorialCliente() {
-      mensajesEl.innerHTML = "";
-      const lista = (clienteActualId && estadoClientes.historiales[clienteActualId]) || [];
-      if (lista.length === 0) {
-        renderizarBurbuja({
-          texto: "Lista. ¿Qué hacemos hoy?",
-          lado: "in",
-          pie: "ahora"
-        });
-        return;
-      }
-      lista.forEach((item) => renderizarBurbuja(item));
-    }
-
-    contextoEl.addEventListener("change", () => {
-      clienteActualId = contextoEl.value;
-      try {
-        localStorage.setItem(STORAGE_ACTIVE_DRIVE_KEY, clienteActualId);
-      } catch (_) {}
-      actualizarSubtitulo(enviando ? "escribiendo..." : "");
-      cargarHistorialCliente();
-      textoMensaje.focus();
-    });
-
-    function abrirModal() {
-      fotoGrandeGaby.src = gabyPhotoEl.src;
-      fraseMotivadora.textContent = FRASE_FIJA;
-      modalFotoGaby.classList.add("open");
-      document.body.classList.add("modal-abierto");
-    }
-
-    function cerrarModal() {
-      modalFotoGaby.classList.remove("open");
-      document.body.classList.remove("modal-abierto");
-    }
-
-    abrirFotoBtn.addEventListener("click", abrirModal);
-    cerrarModalBtn.addEventListener("click", cerrarModal);
-
-    modalFotoGaby.addEventListener("click", (e) => {
-      if (e.target === modalFotoGaby) {
-        cerrarModal();
-      }
-    });
-
-    cambiarFotoBtn.addEventListener("click", () => fotoGabyInput.click());
-
-    function leerArchivoComoDataURL(file, cb) {
-      const reader = new FileReader();
-      reader.onload = () => cb(reader.result);
-      reader.readAsDataURL(file);
-    }
-
-    fotoGabyInput.addEventListener("change", () => {
-      const file = fotoGabyInput.files[0];
-      if (!file) return;
-      leerArchivoComoDataURL(file, (dataUrl) => {
-        gabyPhotoEl.src = dataUrl;
-        fotoGrandeGaby.src = dataUrl;
-        try {
-          localStorage.setItem(STORAGE_AVATAR_KEY, dataUrl);
-        } catch (_) {}
-      });
-      fotoGabyInput.value = "";
-    });
-
-    btnAdjuntar.addEventListener("click", () => archivoAdjunto.click());
-
-    archivoAdjunto.addEventListener("change", () => {
-      const file = archivoAdjunto.files[0];
-      if (!file) return;
-      fotoAdjuntaNombre = file.name;
-      leerArchivoComoDataURL(file, (dataUrl) => {
-        fotoAdjuntaBase64 = dataUrl;
-        miniaturaAdjunto.src = dataUrl;
-        nombreAdjunto.textContent = file.name;
-        barraAdjunto.classList.add("active");
-      });
-      archivoAdjunto.value = "";
-    });
-
-    quitarAdjunto.addEventListener("click", () => {
-      fotoAdjuntaBase64 = "";
-      fotoAdjuntaNombre = "";
-      miniaturaAdjunto.src = "";
-      nombreAdjunto.textContent = "";
-      barraAdjunto.classList.remove("active");
-    });
-
-    textoMensaje.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        formChat.requestSubmit();
-      }
-    });
-
-    formChat.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const texto = textoMensaje.value.trim();
-      if (!texto && !fotoAdjuntaBase64) return;
-
-      const imgEnviar = fotoAdjuntaBase64;
-      const nomImgEnviar = fotoAdjuntaNombre;
-      const actualObj = clienteActualObj();
-      const clienteDestinoId = actualObj ? actualObj.id : "";
-      const clienteDestinoNombre = actualObj ? actualObj.nombre : "";
-      const carpetaDriveOriginal = actualObj ? (actualObj.nombreOriginal || actualObj.nombre) : "";
-
-      agregarBurbuja({
-        texto,
-        imagenBase64: imgEnviar,
-        lado: "out",
-        pie: horaActual(),
-        clienteId: clienteDestinoId
+      folders.forEach((f) => {
+        const val = typeof f === "string" ? f : (f.nombreOriginal || f.nombre || f.id || "");
+        const label = typeof f === "string" ? f : (f.nombreOriginal || f.nombre || f.id || "");
+        if (!val) return;
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = label;
+        folderSelect.appendChild(opt);
       });
 
-      textoMensaje.value = "";
-      quitarAdjunto.click();
-      enviando = true;
-      btnEnviar.disabled = true;
-      actualizarSubtitulo("escribiendo...");
+      if (currentVal && [...folderSelect.options].some((o) => o.value === currentVal)) {
+        folderSelect.value = currentVal;
+      }
+    }
+
+    async function dispatchPayload() {
+      const textVal = messageInput.value.trim();
+      const photoSnap = stagedPhoto;
+      const audioSnap = stagedAudio;
+      const docSnap = stagedDocument;
+
+      if (!textVal && !photoSnap && !audioSnap && !docSnap) return;
+
+      const selectedProject = folderSelect.value || "Nucleo_Operativo";
+      const uiAttachments = [];
+      if (photoSnap) uiAttachments.push({ name: photoSnap.name, previewUrl: photoSnap.previewUrl });
+      if (audioSnap) uiAttachments.push({ name: audioSnap.name, label: `Audio (${audioSnap.durationSec}s)` });
+      if (docSnap) uiAttachments.push({ name: docSnap.name, previewUrl: docSnap.previewUrl, label: `Documento: ${docSnap.name}` });
+
+      appendMessage("user", textVal, uiAttachments);
+
+      messageInput.value = "";
+      autoResizeTextarea();
+      clearTemporalAttachments();
+      gabyStatus.textContent = "Pensando…";
+
+      // Adjunto principal compatible con Blindar y Limpiar + carga unificada multimodal
+      const primaryAttachment = photoSnap || audioSnap || docSnap || null;
+      const attachmentsList = [];
+      if (photoSnap) attachmentsList.push({ slot: "photo", name: photoSnap.name, mime: photoSnap.mime, base64: photoSnap.base64 });
+      if (audioSnap) attachmentsList.push({ slot: "audio", name: audioSnap.name, mime: audioSnap.mime, base64: audioSnap.base64, duration_sec: audioSnap.durationSec });
+      if (docSnap) attachmentsList.push({ slot: "document", name: docSnap.name, mime: docSnap.mime, base64: docSnap.base64 });
+
+      const payload = {
+        mensaje: textVal,
+        text: textVal,
+        cliente_nombre: selectedProject,
+        tenant_id: selectedProject,
+        session_id: sessionId,
+        scoped_session_key: `${selectedProject}::${sessionId}`,
+        has_attachment: Boolean(primaryAttachment),
+        attachment_name: primaryAttachment ? primaryAttachment.name : "",
+        attachment_mime: primaryAttachment ? primaryAttachment.mime : "",
+        attachment_data: primaryAttachment ? primaryAttachment.base64 : "",
+        photo_base64: photoSnap ? photoSnap.base64 : "",
+        photo_name: photoSnap ? photoSnap.name : "",
+        photo_mime: photoSnap ? photoSnap.mime : "",
+        audio_base64: audioSnap ? audioSnap.base64 : "",
+        audio_name: audioSnap ? audioSnap.name : "",
+        audio_mime: audioSnap ? audioSnap.mime : "",
+        document_base64: docSnap ? docSnap.base64 : "",
+        document_name: docSnap ? docSnap.name : "",
+        document_mime: docSnap ? docSnap.mime : "",
+        attachments: attachmentsList,
+        timestamp: new Date().toISOString()
+      };
 
       try {
-        const resp = await fetch(WEBHOOK_URL, {
+        const res = await fetch(WEBHOOK_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            session_id: sessionId,
-            cliente_id: clienteDestinoId,
-            cliente_nombre: clienteDestinoNombre,
-            carpeta_drive_original: carpetaDriveOriginal,
-            carpeta_padre: "02 · CLIENTES",
-            mensaje: texto,
-            imagen_base64: imgEnviar || null,
-            imagen_nombre: nomImgEnviar || null,
-            origen: "whatsapp_consola_movil"
-          })
+          body: JSON.stringify(payload)
         });
 
-        const raw = await resp.text();
-        let respuestaTexto = raw;
-        try {
-          const data = JSON.parse(raw);
-          if (Array.isArray(data.carpetas) || Array.isArray(data.folders)) {
-            sincronizarClientesDesdeDrive(data.carpetas || data.folders);
-          }
-          respuestaTexto =
-            data.respuesta ||
-            data.reply ||
-            data.output ||
-            data.mensaje ||
-            JSON.stringify(data, null, 2);
-        } catch (_) {}
+        const data = await res.json().catch(() => ({}));
+        const reply =
+          data.respuesta ||
+          data.gaby_final_text ||
+          data.gaby_reply ||
+          data.output ||
+          "Recibido. Seguimos avanzando.";
 
-        agregarBurbuja({
-          texto: respuestaTexto || "Recibido.",
-          lado: "in",
-          pie: horaActual(),
-          clienteId: clienteDestinoId
-        });
-      } catch (err) {
-        agregarBurbuja({
-          texto: "Sin conexión con el servidor: " + err.message,
-          lado: "in",
-          pie: horaActual(),
-          clienteId: clienteDestinoId
-        });
+        if (Array.isArray(data.carpetas)) {
+          updateFolders(data.carpetas);
+        }
+
+        appendMessage("gaby", reply);
+      } catch (_) {
+        appendMessage("gaby", "No pude conectar con el flujo en este momento. Intenta de nuevo.");
       } finally {
-        enviando = false;
-        btnEnviar.disabled = false;
-        actualizarSubtitulo();
-        textoMensaje.focus();
+        gabyStatus.textContent = "Mentora operativa · Kyndum";
       }
+    }
+
+    // Modal ampliado de Gaby
+    openGabyModalBtn.addEventListener("click", () => {
+      gabyModal.classList.add("open");
     });
 
-    poblarSelectClientes();
-    cargarHistorialCliente();
+    closeGabyModalBtn.addEventListener("click", () => {
+      gabyModal.classList.remove("open");
+    });
+
+    changeGabyPhotoBtn.addEventListener("click", () => {
+      avatarChangeInput.click();
+    });
+
+    avatarChangeInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const base64 = await fileToBase64(file);
+      const dataUrl = `data:${file.type || "image/jpeg"};base64,${base64}`;
+      gabyAvatarImg.src = dataUrl;
+      modalGabyImg.src = dataUrl;
+      try {
+        localStorage.setItem(STORAGE_AVATAR_KEY, dataUrl);
+      } catch (_) {}
+    });
+
+    syncPrimaryActionButton();
   </script>
 </body>
 </html>
