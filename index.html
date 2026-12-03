@@ -414,7 +414,7 @@
       background: var(--surface);
       border-radius: 20px;
       border: 1px solid #d1d5db;
-      padding: 8px 13px;
+      padding: 8px 14px;
       display: flex;
       align-items: flex-end;
       min-height: 38px;
@@ -588,20 +588,13 @@
 
       <!-- Barra inferior -->
       <footer class="composer">
-        <!-- Clip de documento / foto de documento -->
-        <button type="button" class="icon-btn" id="docBtn" title="Adjuntar documento o tomar foto">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-          </svg>
-        </button>
-
-        <!-- Caja de texto expandible -->
+        <!-- Caja de texto expandible extendida hacia la izquierda -->
         <div class="input-box">
           <textarea id="messageInput" rows="1" placeholder="Escribe un mensaje..."></textarea>
         </div>
 
-        <!-- Botón de cámara / fototeca (visible cuando no hay texto escrito) -->
-        <button type="button" class="icon-btn" id="cameraBtn" title="Tomar foto o elegir de fototeca">
+        <!-- Botón de cámara / multimedia (abre cámara, fototeca o archivos según el dispositivo) -->
+        <button type="button" class="icon-btn" id="cameraBtn" title="Foto, fototeca o archivo">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
             <circle cx="12" cy="13" r="4" />
@@ -623,9 +616,8 @@
     </div>
   </div>
 
-  <!-- Inputs en memoria temporal: photoInput permite cámara o fototeca en celular -->
-  <input type="file" id="photoInput" class="hidden-input" accept="image/*" />
-  <input type="file" id="docInput" class="hidden-input" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md" capture="environment" />
+  <!-- Inputs en memoria temporal -->
+  <input type="file" id="photoInput" class="hidden-input" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md" />
   <input type="file" id="avatarChangeInput" class="hidden-input" accept="image/*" />
 
   <!-- Vista ampliada de Gaby -->
@@ -661,14 +653,12 @@
     const folderSelect = document.getElementById("folderSelect");
     const gabyStatus = document.getElementById("gabyStatus");
 
-    const docBtn = document.getElementById("docBtn");
     const cameraBtn = document.getElementById("cameraBtn");
     const primaryActionBtn = document.getElementById("primaryActionBtn");
     const micIcon = document.getElementById("micIcon");
     const sendIcon = document.getElementById("sendIcon");
 
     const photoInput = document.getElementById("photoInput");
-    const docInput = document.getElementById("docInput");
     const avatarChangeInput = document.getElementById("avatarChangeInput");
 
     const stagedBar = document.getElementById("stagedBar");
@@ -684,9 +674,8 @@
     const gabyAvatarImg = document.getElementById("gabyAvatarImg");
     const modalGabyImg = document.getElementById("modalGabyImg");
 
-    let stagedPhoto = null;
-    let stagedDocument = null;
-    let stagedAudio = null;
+    let stagedMedia = null; // { name, mime, base64, isImage, previewUrl }
+    let stagedAudio = null; // { name, mime, base64, durationSec }
 
     let mediaRecorder = null;
     let audioChunks = [];
@@ -711,8 +700,7 @@
     function hasAnyContentToSend() {
       return Boolean(
         messageInput.value.trim() ||
-        stagedPhoto ||
-        stagedDocument ||
+        stagedMedia ||
         stagedAudio ||
         isRecording
       );
@@ -736,11 +724,11 @@
       stagedBar.innerHTML = "";
       const items = [];
 
-      if (stagedPhoto) {
+      if (stagedMedia) {
         items.push({
-          key: "photo",
-          label: stagedPhoto.name || "Foto",
-          thumb: stagedPhoto.previewUrl
+          key: "media",
+          label: stagedMedia.name || "Adjunto",
+          thumb: stagedMedia.isImage ? stagedMedia.previewUrl : ""
         });
       }
       if (stagedAudio) {
@@ -748,13 +736,6 @@
           key: "audio",
           label: `Audio (${stagedAudio.durationSec}s)`,
           thumb: ""
-        });
-      }
-      if (stagedDocument) {
-        items.push({
-          key: "doc",
-          label: stagedDocument.name || "Documento",
-          thumb: stagedDocument.isImage ? stagedDocument.previewUrl : ""
         });
       }
 
@@ -787,9 +768,13 @@
         delBtn.innerHTML = "&times;";
         delBtn.title = "Quitar adjunto";
         delBtn.addEventListener("click", () => {
-          if (it.key === "photo") stagedPhoto = null;
-          if (it.key === "audio") stagedAudio = null;
-          if (it.key === "doc") stagedDocument = null;
+          if (it.key === "media") {
+            stagedMedia = null;
+            photoInput.value = "";
+          }
+          if (it.key === "audio") {
+            stagedAudio = null;
+          }
           renderStagedAttachments();
         });
 
@@ -801,11 +786,9 @@
     }
 
     function clearTemporalAttachments() {
-      stagedPhoto = null;
-      stagedDocument = null;
+      stagedMedia = null;
       stagedAudio = null;
       photoInput.value = "";
-      docInput.value = "";
       renderStagedAttachments();
     }
 
@@ -843,27 +826,10 @@
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const base64 = await fileToBase64(file);
-      stagedPhoto = {
-        name: file.name || "imagen.jpg",
-        mime: file.type || "image/jpeg",
-        base64,
-        previewUrl: `data:${file.type || "image/jpeg"};base64,${base64}`
-      };
-      renderStagedAttachments();
-    });
-
-    docBtn.addEventListener("click", () => {
-      docInput.click();
-    });
-
-    docInput.addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const base64 = await fileToBase64(file);
       const mime = file.type || "application/octet-stream";
       const isImg = mime.startsWith("image/");
-      stagedDocument = {
-        name: file.name || "documento",
+      stagedMedia = {
+        name: file.name || (isImg ? "imagen.jpg" : "archivo"),
         mime,
         base64,
         isImage: isImg,
@@ -1069,17 +1035,23 @@
 
     async function dispatchPayload() {
       const textVal = messageInput.value.trim();
-      const photoSnap = stagedPhoto;
+      const mediaSnap = stagedMedia;
       const audioSnap = stagedAudio;
-      const docSnap = stagedDocument;
 
-      if (!textVal && !photoSnap && !audioSnap && !docSnap) return;
+      if (!textVal && !mediaSnap && !audioSnap) return;
 
       const selectedProject = folderSelect.value || "Nucleo_Operativo";
       const uiAttachments = [];
-      if (photoSnap) uiAttachments.push({ name: photoSnap.name, previewUrl: photoSnap.previewUrl });
-      if (audioSnap) uiAttachments.push({ name: audioSnap.name, label: `Audio (${audioSnap.durationSec}s)` });
-      if (docSnap) uiAttachments.push({ name: docSnap.name, previewUrl: docSnap.previewUrl, label: `Documento: ${docSnap.name}` });
+      if (mediaSnap) {
+        uiAttachments.push({
+          name: mediaSnap.name,
+          previewUrl: mediaSnap.previewUrl,
+          label: mediaSnap.isImage ? mediaSnap.name : `Archivo: ${mediaSnap.name}`
+        });
+      }
+      if (audioSnap) {
+        uiAttachments.push({ name: audioSnap.name, label: `Audio (${audioSnap.durationSec}s)` });
+      }
 
       appendMessage("user", textVal, uiAttachments);
 
@@ -1088,11 +1060,27 @@
       clearTemporalAttachments();
       gabyStatus.textContent = "Pensando…";
 
-      const primaryAttachment = photoSnap || audioSnap || docSnap || null;
+      const photoSnap = mediaSnap && mediaSnap.isImage ? mediaSnap : null;
+      const docSnap = mediaSnap && !mediaSnap.isImage ? mediaSnap : null;
+      const primaryAttachment = mediaSnap || audioSnap || null;
       const attachmentsList = [];
-      if (photoSnap) attachmentsList.push({ slot: "photo", name: photoSnap.name, mime: photoSnap.mime, base64: photoSnap.base64 });
-      if (audioSnap) attachmentsList.push({ slot: "audio", name: audioSnap.name, mime: audioSnap.mime, base64: audioSnap.base64, duration_sec: audioSnap.durationSec });
-      if (docSnap) attachmentsList.push({ slot: "document", name: docSnap.name, mime: docSnap.mime, base64: docSnap.base64 });
+      if (mediaSnap) {
+        attachmentsList.push({
+          slot: mediaSnap.isImage ? "photo" : "document",
+          name: mediaSnap.name,
+          mime: mediaSnap.mime,
+          base64: mediaSnap.base64
+        });
+      }
+      if (audioSnap) {
+        attachmentsList.push({
+          slot: "audio",
+          name: audioSnap.name,
+          mime: audioSnap.mime,
+          base64: audioSnap.base64,
+          duration_sec: audioSnap.durationSec
+        });
+      }
 
       const payload = {
         mensaje: textVal,
