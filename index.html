@@ -216,6 +216,24 @@
       cursor: pointer;
     }
 
+    .transcript-chip-box {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(17, 94, 89, 0.25);
+      font-size: 12.5px;
+      color: #1f2937;
+    }
+
+    .transcript-chip-body {
+      margin-top: 4px;
+      white-space: pre-wrap;
+      line-height: 1.38;
+    }
+
+    .transcript-chip-body.collapsed {
+      display: none;
+    }
+
     .msg-attachments {
       margin-top: 6px;
       display: flex;
@@ -832,6 +850,27 @@
       transcriptTextarea.setSelectionRange(transcriptTextarea.value.length, transcriptTextarea.value.length);
     }
 
+    async function requestAudioTranscript(audioObj) {
+      const res = await fetch(WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          solo_transcribir: true,
+          mensaje: "",
+          text: "",
+          cliente_nombre: folderSelect.value || "Nucleo_Operativo",
+          tenant_id: folderSelect.value || "Nucleo_Operativo",
+          session_id: sessionId,
+          has_attachment: true,
+          audio_base64: audioObj.base64,
+          audio_name: audioObj.name,
+          audio_mime: audioObj.mime
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      return String(data.transcripcion_audio || "").trim();
+    }
+
     async function transcribeStagedAudioOnStop(audioObj) {
       if (!audioObj || !audioObj.base64) return;
       transcriptDrawer.classList.add("open");
@@ -842,29 +881,16 @@
       transcriptTextarea.placeholder = "Transcribiendo audio…";
 
       try {
-        const res = await fetch(WEBHOOK_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            solo_transcribir: true,
-            mensaje: "",
-            text: "",
-            cliente_nombre: folderSelect.value || "Nucleo_Operativo",
-            tenant_id: folderSelect.value || "Nucleo_Operativo",
-            session_id: sessionId,
-            has_attachment: true,
-            audio_base64: audioObj.base64,
-            audio_name: audioObj.name,
-            audio_mime: audioObj.mime
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        const txt = String(data.transcripcion_audio || "").trim();
+        let txt = await requestAudioTranscript(audioObj);
+        if (!txt) {
+          await new Promise((r) => setTimeout(r, 450));
+          txt = await requestAudioTranscript(audioObj);
+        }
         if (txt) {
           appendTranscriptPiece(txt);
         }
       } catch (_) {
-        // Sin error visible; el usuario puede continuar escribiendo directo en el cuadro
+        // El usuario puede escribir o continuar directo en el cuadro
       } finally {
         transcriptTextarea.placeholder = prevPh || "Continúa escribiendo o agregando lo que faltó...";
         syncPrimaryActionButton();
@@ -1146,7 +1172,7 @@
       }
     });
 
-    function appendMessage(role, text, attachments = [], stamp = formatDateTime(new Date())) {
+    function appendMessage(role, text, attachments = [], stamp = formatDateTime(new Date()), collapsibleTranscript = "") {
       const row = document.createElement("div");
       row.className = `msg-row ${role}`;
 
@@ -1156,21 +1182,23 @@
       const cleanText = String(text || "");
       const isLong = cleanText.length > 480 || cleanText.split("\n").length > 9;
 
-      const textEl = document.createElement("div");
-      textEl.className = "msg-text" + (isLong ? " collapsed" : "");
-      textEl.textContent = cleanText;
-      bubble.appendChild(textEl);
+      if (cleanText) {
+        const textEl = document.createElement("div");
+        textEl.className = "msg-text" + (isLong ? " collapsed" : "");
+        textEl.textContent = cleanText;
+        bubble.appendChild(textEl);
 
-      if (isLong) {
-        const toggleBtn = document.createElement("button");
-        toggleBtn.type = "button";
-        toggleBtn.className = "expand-toggle";
-        toggleBtn.textContent = "Ver más ▾";
-        toggleBtn.addEventListener("click", () => {
-          const isCollapsed = textEl.classList.toggle("collapsed");
-          toggleBtn.textContent = isCollapsed ? "Ver más ▾" : "Ver menos ▴";
-        });
-        bubble.appendChild(toggleBtn);
+        if (isLong) {
+          const toggleBtn = document.createElement("button");
+          toggleBtn.type = "button";
+          toggleBtn.className = "expand-toggle";
+          toggleBtn.textContent = "Ver más ▾";
+          toggleBtn.addEventListener("click", () => {
+            const isCollapsed = textEl.classList.toggle("collapsed");
+            toggleBtn.textContent = isCollapsed ? "Ver más ▾" : "Ver menos ▴";
+          });
+          bubble.appendChild(toggleBtn);
+        }
       }
 
       if (attachments.length > 0) {
@@ -1192,6 +1220,30 @@
         });
 
         bubble.appendChild(attWrap);
+      }
+
+      if (collapsibleTranscript) {
+        const box = document.createElement("div");
+        box.className = "transcript-chip-box";
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "expand-toggle";
+        btn.style.marginTop = "0";
+        btn.textContent = "Transcripción del audio ▾";
+
+        const body = document.createElement("div");
+        body.className = "transcript-chip-body collapsed";
+        body.textContent = collapsibleTranscript;
+
+        btn.addEventListener("click", () => {
+          const closed = body.classList.toggle("collapsed");
+          btn.textContent = closed ? "Transcripción del audio ▾" : "Ocultar transcripción ▴";
+        });
+
+        box.appendChild(btn);
+        box.appendChild(body);
+        bubble.appendChild(box);
       }
 
       const meta = document.createElement("div");
@@ -1249,7 +1301,7 @@
         uiAttachments.push({ name: audioSnap.name, label: `Audio (${audioSnap.durationSec}s)` });
       }
 
-      appendMessage("user", textVal, uiAttachments, fechaHoraStr);
+      appendMessage("user", typedVal, uiAttachments, fechaHoraStr, transcriptSnap);
 
       messageInput.value = "";
       autoResizeTextarea();
