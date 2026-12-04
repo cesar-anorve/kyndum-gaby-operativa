@@ -868,7 +868,14 @@
         })
       });
       const data = await res.json().catch(() => ({}));
-      return String(data.transcripcion_audio || "").trim();
+      return String(
+        data.transcripcion_audio ||
+        data.transcript ||
+        data.text ||
+        data.mensaje ||
+        data.output ||
+        ""
+      ).trim();
     }
 
     async function transcribeStagedAudioOnStop(audioObj) {
@@ -883,7 +890,7 @@
       try {
         let txt = await requestAudioTranscript(audioObj);
         if (!txt) {
-          await new Promise((r) => setTimeout(r, 450));
+          await new Promise((r) => setTimeout(r, 1200));
           txt = await requestAudioTranscript(audioObj);
         }
         if (txt) {
@@ -1301,7 +1308,7 @@
         uiAttachments.push({ name: audioSnap.name, label: `Audio (${audioSnap.durationSec}s)` });
       }
 
-      appendMessage("user", typedVal, uiAttachments, fechaHoraStr, transcriptSnap);
+      appendMessage("user", textVal, uiAttachments, fechaHoraStr, transcriptSnap);
 
       messageInput.value = "";
       autoResizeTextarea();
