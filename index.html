@@ -396,6 +396,64 @@
       background: #ccfbf1;
     }
 
+    .transcript-drawer {
+      display: none;
+      background: #f8fafc;
+      border-top: 1px solid var(--border);
+      padding: 8px 12px;
+      font-size: 12.5px;
+      flex-shrink: 0;
+    }
+
+    .transcript-drawer.open {
+      display: block;
+    }
+
+    .transcript-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .transcript-title {
+      color: var(--accent-strong);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .transcript-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .transcript-btn {
+      border: 1px solid #d1d5db;
+      background: var(--surface);
+      color: #374151;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .transcript-btn:hover {
+      background: #f3f4f6;
+    }
+
+    .transcript-body {
+      color: #1f2937;
+      white-space: pre-wrap;
+      line-height: 1.4;
+      max-height: 110px;
+      overflow-y: auto;
+    }
+
+    .transcript-body.collapsed {
+      display: none;
+    }
+
     .composer {
       display: flex;
       align-items: flex-end;
@@ -607,6 +665,17 @@
         </button>
       </div>
 
+      <div class="transcript-drawer" id="transcriptDrawer">
+        <div class="transcript-header">
+          <span class="transcript-title">Transcripción de tu audio</span>
+          <div class="transcript-controls">
+            <button type="button" class="transcript-btn" id="toggleTranscriptBtn">Contraer</button>
+            <button type="button" class="transcript-btn" id="closeTranscriptBtn">&times;</button>
+          </div>
+        </div>
+        <div class="transcript-body" id="transcriptBody"></div>
+      </div>
+
       <footer class="composer">
         <div class="input-box">
           <textarea id="messageInput" rows="1" placeholder="Escribe un mensaje..."></textarea>
@@ -685,6 +754,11 @@
     const stopRecBtn = document.getElementById("stopRecBtn");
     const discardRecBtn = document.getElementById("discardRecBtn");
 
+    const transcriptDrawer = document.getElementById("transcriptDrawer");
+    const transcriptBody = document.getElementById("transcriptBody");
+    const toggleTranscriptBtn = document.getElementById("toggleTranscriptBtn");
+    const closeTranscriptBtn = document.getElementById("closeTranscriptBtn");
+
     const openGabyModalBtn = document.getElementById("openGabyModalBtn");
     const closeGabyModalBtn = document.getElementById("closeGabyModalBtn");
     const changeGabyPhotoBtn = document.getElementById("changeGabyPhotoBtn");
@@ -694,6 +768,8 @@
 
     let stagedMedia = null;
     let stagedAudio = null;
+    let audioTranscriptText = "";
+    let transcriptCollapsed = false;
 
     let mediaRecorder = null;
     let audioChunks = [];
@@ -720,6 +796,52 @@
       modalGabyImg.src = savedAvatar;
     }
 
+    toggleTranscriptBtn.addEventListener("click", () => {
+      transcriptCollapsed = !transcriptCollapsed;
+      transcriptBody.classList.toggle("collapsed", transcriptCollapsed);
+      toggleTranscriptBtn.textContent = transcriptCollapsed ? "Expandir" : "Contraer";
+    });
+
+    closeTranscriptBtn.addEventListener("click", () => {
+      audioTranscriptText = "";
+      transcriptDrawer.classList.remove("open");
+    });
+
+    async function transcribeStagedAudioOnStop(audioObj) {
+      if (!audioObj || !audioObj.base64) return;
+      transcriptDrawer.classList.add("open");
+      transcriptCollapsed = false;
+      transcriptBody.classList.remove("collapsed");
+      toggleTranscriptBtn.textContent = "Contraer";
+      transcriptBody.textContent = "Transcribiendo audio…";
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            solo_transcribir: true,
+            mensaje: "",
+            text: "",
+            cliente_nombre: folderSelect.value || "Nucleo_Operativo",
+            tenant_id: folderSelect.value || "Nucleo_Operativo",
+            session_id: sessionId,
+            has_attachment: true,
+            audio_base64: audioObj.base64,
+            audio_name: audioObj.name,
+            audio_mime: audioObj.mime
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        const txt = String(data.transcripcion_audio || "").trim();
+        audioTranscriptText = txt;
+        transcriptBody.textContent = txt || "Audio listo para enviar.";
+      } catch (_) {
+        audioTranscriptText = "";
+        transcriptBody.textContent = "No se pudo transcribir al detener; se enviará el audio directo.";
+      }
+    }
+
     function autoResizeTextarea() {
       messageInput.style.height = "auto";
       messageInput.style.height = Math.min(messageInput.scrollHeight, 132) + "px";
@@ -731,6 +853,7 @@
         messageInput.value.trim() ||
         stagedMedia ||
         stagedAudio ||
+        audioTranscriptText ||
         isRecording
       );
     }
@@ -803,6 +926,8 @@
           }
           if (it.key === "audio") {
             stagedAudio = null;
+            audioTranscriptText = "";
+            transcriptDrawer.classList.remove("open");
           }
           renderStagedAttachments();
         });
@@ -817,7 +942,9 @@
     function clearTemporalAttachments() {
       stagedMedia = null;
       stagedAudio = null;
+      audioTranscriptText = "";
       photoInput.value = "";
+      transcriptDrawer.classList.remove("open");
       renderStagedAttachments();
     }
 
@@ -917,6 +1044,10 @@
                 base64,
                 durationSec: finalSec
               };
+              renderStagedAttachments();
+              if (!shouldSend) {
+                await transcribeStagedAudioOnStop(stagedAudio);
+              }
             }
           }
 
@@ -1068,9 +1199,11 @@
     }
 
     async function dispatchPayload() {
-      const textVal = messageInput.value.trim();
+      const typedVal = messageInput.value.trim();
       const mediaSnap = stagedMedia;
       const audioSnap = stagedAudio;
+      const transcriptSnap = audioTranscriptText.trim();
+      const textVal = [typedVal, transcriptSnap].filter(Boolean).join(" · ");
 
       if (!textVal && !mediaSnap && !audioSnap) return;
 
