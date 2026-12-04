@@ -453,7 +453,7 @@
       color: #1f2937;
       background: var(--surface);
       resize: vertical;
-      max-height: 120px;
+      max-height: 130px;
     }
 
     .transcript-textarea.collapsed {
@@ -662,7 +662,7 @@
 
       <div class="staged-bar" id="stagedBar">
         <div class="staged-pills-wrap" id="stagedPillsWrap"></div>
-        <button type="button" class="voice-for-media-btn" id="explainWithVoiceBtn" title="Hablar para explicar el adjunto">
+        <button type="button" class="voice-for-media-btn" id="explainWithVoiceBtn" title="Grabar o continuar audio">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="2" width="6" height="12" rx="3" />
             <path d="M5 10a7 7 0 0 0 14 0" />
@@ -673,13 +673,13 @@
 
       <div class="transcript-drawer" id="transcriptDrawer">
         <div class="transcript-header">
-          <span class="transcript-title">Tu audio (puedes escribir o agregar texto)</span>
+          <span class="transcript-title">Tu audio (puedes continuar o escribir aquí)</span>
           <div class="transcript-controls">
             <button type="button" class="transcript-btn" id="toggleTranscriptBtn">Contraer</button>
             <button type="button" class="transcript-btn" id="closeTranscriptBtn">&times;</button>
           </div>
         </div>
-        <textarea id="transcriptTextarea" class="transcript-textarea" rows="3" placeholder="Escribe o agrega texto aquí antes de enviar..."></textarea>
+        <textarea id="transcriptTextarea" class="transcript-textarea" rows="3" placeholder="Continúa escribiendo o agregando lo que faltó..."></textarea>
       </div>
 
       <footer class="composer">
@@ -817,12 +817,28 @@
       syncPrimaryActionButton();
     });
 
+    function appendTranscriptPiece(piece) {
+      const limpio = String(piece || "").trim();
+      if (!limpio) return;
+      const actual = transcriptTextarea.value;
+      if (!actual.trim()) {
+        transcriptTextarea.value = limpio;
+      } else {
+        const sep = /\s$/.test(actual) ? "" : " ";
+        transcriptTextarea.value = `${actual}${sep}${limpio}`;
+      }
+      transcriptTextarea.scrollTop = transcriptTextarea.scrollHeight;
+      transcriptTextarea.focus();
+      transcriptTextarea.setSelectionRange(transcriptTextarea.value.length, transcriptTextarea.value.length);
+    }
+
     async function transcribeStagedAudioOnStop(audioObj) {
       if (!audioObj || !audioObj.base64) return;
       transcriptDrawer.classList.add("open");
       transcriptCollapsed = false;
       transcriptTextarea.classList.remove("collapsed");
       toggleTranscriptBtn.textContent = "Contraer";
+      const prevPh = transcriptTextarea.placeholder;
       transcriptTextarea.placeholder = "Transcribiendo audio…";
 
       try {
@@ -845,16 +861,14 @@
         const data = await res.json().catch(() => ({}));
         const txt = String(data.transcripcion_audio || "").trim();
         if (txt) {
-          transcriptTextarea.value = transcriptTextarea.value.trim()
-            ? `${transcriptTextarea.value.trim()} · ${txt}`
-            : txt;
-        } else {
-          transcriptTextarea.placeholder = "Escribe aquí lo que dijiste o agrega contexto antes de enviar...";
+          appendTranscriptPiece(txt);
         }
       } catch (_) {
-        transcriptTextarea.placeholder = "Escribe aquí lo que dijiste o agrega contexto antes de enviar...";
+        // Sin error visible; el usuario puede continuar escribiendo directo en el cuadro
+      } finally {
+        transcriptTextarea.placeholder = prevPh || "Continúa escribiendo o agregando lo que faltó...";
+        syncPrimaryActionButton();
       }
-      syncPrimaryActionButton();
     }
 
     function autoResizeTextarea() {
@@ -884,7 +898,7 @@
         sendIcon.style.display = "none";
         primaryActionBtn.title = "Grabar audio";
       }
-      explainWithVoiceBtn.style.display = stagedMedia && !stagedAudio && !isRecording ? "inline-flex" : "none";
+      explainWithVoiceBtn.style.display = stagedMedia && !isRecording ? "inline-flex" : "none";
     }
 
     function renderStagedAttachments() {
@@ -941,8 +955,6 @@
           }
           if (it.key === "audio") {
             stagedAudio = null;
-            transcriptTextarea.value = "";
-            transcriptDrawer.classList.remove("open");
           }
           renderStagedAttachments();
         });
@@ -1218,7 +1230,7 @@
       const mediaSnap = stagedMedia;
       const audioSnap = stagedAudio;
       const transcriptSnap = transcriptTextarea.value.trim();
-      const textVal = [typedVal, transcriptSnap].filter(Boolean).join(" · ");
+      const textVal = [transcriptSnap, typedVal].filter(Boolean).join(" · ");
 
       if (!textVal && !mediaSnap && !audioSnap) return;
 
