@@ -205,6 +205,10 @@
       overflow: hidden;
     }
 
+    .msg-row.user .msg-text.collapsed {
+      -webkit-line-clamp: 5;
+    }
+
     .expand-toggle {
       margin-top: 6px;
       background: transparent;
@@ -228,9 +232,15 @@
     }
 
     .transcript-chip-body {
-      margin-top: 4px;
+      margin-top: 5px;
       white-space: pre-wrap;
-      line-height: 1.38;
+      line-height: 1.4;
+      max-height: 92px;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(17, 94, 89, 0.16);
     }
 
     .transcript-chip-body.collapsed {
@@ -477,7 +487,7 @@
       color: #1f2937;
       background: var(--surface);
       resize: vertical;
-      max-height: 130px;
+      max-height: 105px;
     }
 
     .transcript-textarea.collapsed {
@@ -712,7 +722,7 @@
             <button type="button" class="transcript-btn" id="closeTranscriptBtn">&times;</button>
           </div>
         </div>
-        <textarea id="transcriptTextarea" class="transcript-textarea" rows="3" placeholder="Continúa escribiendo o agregando lo que faltó..."></textarea>
+        <textarea id="transcriptTextarea" class="transcript-textarea" rows="5" placeholder="Continúa escribiendo o agregando lo que faltó..."></textarea>
       </div>
 
       <footer class="composer">
@@ -1283,7 +1293,9 @@
       bubble.className = "bubble";
 
       const cleanText = String(text || "");
-      const isLong = cleanText.length > 480 || cleanText.split("\n").length > 9;
+      const maxChars = role === "user" ? 260 : 480;
+      const maxLines = role === "user" ? 5 : 9;
+      const isLong = cleanText.length > maxChars || cleanText.split("\n").length > maxLines;
 
       if (cleanText) {
         const textEl = document.createElement("div");
@@ -1385,7 +1397,7 @@
         uiAttachments.push({ name: audioSnap.name, label: `Audio (${audioSnap.durationSec}s)` });
       }
 
-      const userBubbleEl = appendMessage("user", textVal, uiAttachments, fechaHoraStr, transcriptSnap);
+      const userBubbleEl = appendMessage("user", typedVal, uiAttachments, fechaHoraStr, transcriptSnap);
 
       messageInput.value = "";
       autoResizeTextarea();
