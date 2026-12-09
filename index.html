@@ -819,11 +819,72 @@
 
     initialMsgMeta.textContent = `Gaby · ${formatDateTime(new Date())}`;
 
+    function applyAvatarUrl(url) {
+      const clean = String(url || "").trim();
+      if (!clean) return;
+      gabyAvatarImg.src = clean;
+      modalGabyImg.src = clean;
+      try {
+        localStorage.setItem(STORAGE_AVATAR_KEY, clean);
+      } catch (_) {}
+    }
+
     const savedAvatar = localStorage.getItem(STORAGE_AVATAR_KEY);
     if (savedAvatar) {
       gabyAvatarImg.src = savedAvatar;
       modalGabyImg.src = savedAvatar;
     }
+
+    function compressAvatarImage(file, maxSide = 480, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = String(reader.result || "");
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function syncAvatarWithServer(newAvatarDataUrl = "") {
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            solo_avatar: true,
+            avatar_gaby: newAvatarDataUrl || "",
+            mensaje: "",
+            text: "",
+            cliente_nombre: folderSelect.value || "Nucleo_Operativo",
+            tenant_id: folderSelect.value || "Nucleo_Operativo",
+            session_id: sessionId
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        const remoteAvatar = String(data.avatar_gaby || "").trim();
+        if (remoteAvatar) {
+          applyAvatarUrl(remoteAvatar);
+        }
+      } catch (_) {
+        // Mantiene el avatar local si no hay conexión en ese momento
+      }
+    }
+
+    syncAvatarWithServer();
 
     toggleTranscriptBtn.addEventListener("click", () => {
       transcriptCollapsed = !transcriptCollapsed;
@@ -1359,67 +1420,4 @@
         photo_name: photoSnap ? photoSnap.name : "",
         photo_mime: photoSnap ? photoSnap.mime : "",
         audio_base64: audioSnap ? audioSnap.base64 : "",
-        audio_name: audioSnap ? audioSnap.name : "",
-        audio_mime: audioSnap ? audioSnap.mime : "",
-        document_base64: docSnap ? docSnap.base64 : "",
-        document_name: docSnap ? docSnap.name : "",
-        document_mime: docSnap ? docSnap.mime : "",
-        attachments: attachmentsList,
-        timestamp: ahoraDate.toISOString()
-      };
-
-      try {
-        const res = await fetch(WEBHOOK_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-
-        const data = await res.json().catch(() => ({}));
-        const reply =
-          data.respuesta ||
-          data.gaby_final_text ||
-          data.gaby_reply ||
-          data.output ||
-          "Recibido. Seguimos avanzando.";
-
-        if (Array.isArray(data.carpetas)) {
-          updateFolders(data.carpetas);
-        }
-
-        appendMessage("gaby", reply, [], formatDateTime(new Date()));
-      } catch (_) {
-        appendMessage("gaby", "No pude conectar con el flujo en este momento. Intenta de nuevo.", [], formatDateTime(new Date()));
-      } finally {
-        gabyStatus.textContent = "Mentora operativa · Kyndum";
-      }
-    }
-
-    openGabyModalBtn.addEventListener("click", () => {
-      gabyModal.classList.add("open");
-    });
-
-    closeGabyModalBtn.addEventListener("click", () => {
-      gabyModal.classList.remove("open");
-    });
-
-    changeGabyPhotoBtn.addEventListener("click", () => {
-      avatarChangeInput.click();
-    });
-
-    avatarChangeInput.addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const base64 = await fileToBase64(file);
-      const dataUrl = `data:${file.type || "image/jpeg"};base64,${base64}`;
-      gabyAvatarImg.src = dataUrl;
-      modalGabyImg.src = dataUrl;
-      try {
-        localStorage.setItem(STORAGE_AVATAR_KEY, dataUrl);
-      } catch (_) {}
-    });
-
-    syncPrimaryActionButton();
-  </script>
-</body>
-</html>
+        audio
