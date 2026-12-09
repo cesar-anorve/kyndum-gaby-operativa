@@ -1251,6 +1251,30 @@
       }
     });
 
+    function buildTranscriptAccordion(transcriptText) {
+      const box = document.createElement("div");
+      box.className = "transcript-chip-box";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "expand-toggle";
+      btn.style.marginTop = "0";
+      btn.textContent = "Transcripción del audio ▾";
+
+      const body = document.createElement("div");
+      body.className = "transcript-chip-body collapsed";
+      body.textContent = transcriptText;
+
+      btn.addEventListener("click", () => {
+        const closed = body.classList.toggle("collapsed");
+        btn.textContent = closed ? "Transcripción del audio ▾" : "Ocultar transcripción ▴";
+      });
+
+      box.appendChild(btn);
+      box.appendChild(body);
+      return box;
+    }
+
     function appendMessage(role, text, attachments = [], stamp = formatDateTime(new Date()), collapsibleTranscript = "") {
       const row = document.createElement("div");
       row.className = `msg-row ${role}`;
@@ -1302,27 +1326,7 @@
       }
 
       if (collapsibleTranscript) {
-        const box = document.createElement("div");
-        box.className = "transcript-chip-box";
-
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "expand-toggle";
-        btn.style.marginTop = "0";
-        btn.textContent = "Transcripción del audio ▾";
-
-        const body = document.createElement("div");
-        body.className = "transcript-chip-body collapsed";
-        body.textContent = collapsibleTranscript;
-
-        btn.addEventListener("click", () => {
-          const closed = body.classList.toggle("collapsed");
-          btn.textContent = closed ? "Transcripción del audio ▾" : "Ocultar transcripción ▴";
-        });
-
-        box.appendChild(btn);
-        box.appendChild(body);
-        bubble.appendChild(box);
+        bubble.appendChild(buildTranscriptAccordion(collapsibleTranscript));
       }
 
       const meta = document.createElement("div");
@@ -1334,6 +1338,7 @@
       row.appendChild(meta);
       messagesArea.appendChild(row);
       messagesArea.scrollTop = messagesArea.scrollHeight;
+      return bubble;
     }
 
     function updateFolders(folders) {
@@ -1380,7 +1385,7 @@
         uiAttachments.push({ name: audioSnap.name, label: `Audio (${audioSnap.durationSec}s)` });
       }
 
-      appendMessage("user", textVal, uiAttachments, fechaHoraStr, transcriptSnap);
+      const userBubbleEl = appendMessage("user", textVal, uiAttachments, fechaHoraStr, transcriptSnap);
 
       messageInput.value = "";
       autoResizeTextarea();
@@ -1448,6 +1453,12 @@
           data.gaby_reply ||
           data.output ||
           "Recibido. Seguimos avanzando.";
+
+        const remoteTranscript = String(data.transcripcion_audio || "").trim();
+        if (audioSnap && !transcriptSnap && remoteTranscript && userBubbleEl) {
+          userBubbleEl.appendChild(buildTranscriptAccordion(remoteTranscript));
+          messagesArea.scrollTop = messagesArea.scrollHeight;
+        }
 
         const remoteAvatar = String(data.avatar_gaby || "").trim();
         if (remoteAvatar && remoteAvatar.startsWith("data:image/")) {
