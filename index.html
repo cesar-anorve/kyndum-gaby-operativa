@@ -598,6 +598,9 @@
       padding: 7px 12px;
       font-size: 13px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .modal-photo-wrap {
@@ -630,7 +633,13 @@
     }
 
     .hidden-input {
-      display: none;
+      position: fixed;
+      left: -9999px;
+      top: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
     }
   </style>
 </head>
@@ -737,7 +746,7 @@
 
   <div class="gaby-modal" id="gabyModal" role="dialog" aria-modal="true" aria-label="Vista ampliada de Gaby">
     <div class="modal-top">
-      <button type="button" class="modal-action-btn" id="changeGabyPhotoBtn">Cambiar foto</button>
+      <label for="avatarChangeInput" class="modal-action-btn" id="changeGabyPhotoBtn">Cambiar foto</label>
       <button type="button" class="modal-action-btn" id="closeGabyModalBtn">Cerrar</button>
     </div>
     <div class="modal-photo-wrap">
@@ -791,7 +800,6 @@
 
     const openGabyModalBtn = document.getElementById("openGabyModalBtn");
     const closeGabyModalBtn = document.getElementById("closeGabyModalBtn");
-    const changeGabyPhotoBtn = document.getElementById("changeGabyPhotoBtn");
     const gabyModal = document.getElementById("gabyModal");
     const gabyAvatarImg = document.getElementById("gabyAvatarImg");
     const modalGabyImg = document.getElementById("modalGabyImg");
@@ -876,12 +884,10 @@
         });
         const data = await res.json().catch(() => ({}));
         const remoteAvatar = String(data.avatar_gaby || "").trim();
-        if (remoteAvatar) {
+        if (remoteAvatar && remoteAvatar.startsWith("data:image/")) {
           applyAvatarUrl(remoteAvatar);
         }
-      } catch (_) {
-        // Mantiene el avatar local si no hay conexión en ese momento
-      }
+      } catch (_) {}
     }
 
     syncAvatarWithServer();
@@ -964,7 +970,6 @@
           appendTranscriptPiece(txt);
         }
       } catch (_) {
-        // El usuario puede escribir o continuar directo en el cuadro
       } finally {
         transcriptTextarea.placeholder = prevPh || "Continúa escribiendo o agregando lo que faltó...";
         syncPrimaryActionButton();
@@ -1420,4 +1425,65 @@
         photo_name: photoSnap ? photoSnap.name : "",
         photo_mime: photoSnap ? photoSnap.mime : "",
         audio_base64: audioSnap ? audioSnap.base64 : "",
-        audio
+        audio_name: audioSnap ? audioSnap.name : "",
+        audio_mime: audioSnap ? audioSnap.mime : "",
+        document_base64: docSnap ? docSnap.base64 : "",
+        document_name: docSnap ? docSnap.name : "",
+        document_mime: docSnap ? docSnap.mime : "",
+        attachments: attachmentsList,
+        timestamp: ahoraDate.toISOString()
+      };
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json().catch(() => ({}));
+        const reply =
+          data.respuesta ||
+          data.gaby_final_text ||
+          data.gaby_reply ||
+          data.output ||
+          "Recibido. Seguimos avanzando.";
+
+        const remoteAvatar = String(data.avatar_gaby || "").trim();
+        if (remoteAvatar && remoteAvatar.startsWith("data:image/")) {
+          applyAvatarUrl(remoteAvatar);
+        }
+
+        if (Array.isArray(data.carpetas)) {
+          updateFolders(data.carpetas);
+        }
+
+        appendMessage("gaby", reply, [], formatDateTime(new Date()));
+      } catch (_) {
+        appendMessage("gaby", "No pude conectar con el flujo en este momento. Intenta de nuevo.", [], formatDateTime(new Date()));
+      } finally {
+        gabyStatus.textContent = "Mentora operativa · Kyndum";
+      }
+    }
+
+    openGabyModalBtn.addEventListener("click", () => {
+      gabyModal.classList.add("open");
+    });
+
+    closeGabyModalBtn.addEventListener("click", () => {
+      gabyModal.classList.remove("open");
+    });
+
+    avatarChangeInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const dataUrl = await compressAvatarImage(file);
+      applyAvatarUrl(dataUrl);
+      await syncAvatarWithServer(dataUrl);
+      e.target.value = "";
+    });
+
+    syncPrimaryActionButton();
+  </script>
+</body>
+</html>
