@@ -892,7 +892,8 @@
             session_id: sessionId
           })
         });
-        const data = await res.json().catch(() => ({}));
+        const raw = await res.json().catch(() => ({}));
+        const data = Array.isArray(raw) ? (raw[0] || {}) : (raw || {});
         const remoteAvatar = String(data.avatar_gaby || "").trim();
         if (remoteAvatar && remoteAvatar.startsWith("data:image/")) {
           applyAvatarUrl(remoteAvatar);
@@ -950,7 +951,8 @@
           audio_mime: audioObj.mime
         })
       });
-      const data = await res.json().catch(() => ({}));
+      const raw = await res.json().catch(() => ({}));
+      const data = Array.isArray(raw) ? (raw[0] || {}) : (raw || {});
       return String(
         data.transcripcion_audio ||
         data.transcript ||
@@ -1458,12 +1460,16 @@
           body: JSON.stringify(payload)
         });
 
-        const data = await res.json().catch(() => ({}));
+        const rawData = await res.json().catch(() => ({}));
+        const data = Array.isArray(rawData) ? (rawData[0] || {}) : (rawData || {});
         const reply =
+          data.reply ||
           data.respuesta ||
           data.gaby_final_text ||
           data.gaby_reply ||
           data.output ||
+          data.message ||
+          data.text ||
           "Recibido. Seguimos avanzando.";
 
         const remoteTranscript = String(data.transcripcion_audio || "").trim();
