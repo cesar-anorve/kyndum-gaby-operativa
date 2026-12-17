@@ -130,16 +130,41 @@
       text-overflow: ellipsis;
     }
 
+    .folder-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
     .folder-select {
       background: rgba(255, 255, 255, 0.14);
       color: #ffffff;
       border: 1px solid rgba(255, 255, 255, 0.25);
       border-radius: 8px;
-      padding: 6px 10px;
+      padding: 6px 8px;
       font-size: 12px;
-      max-width: 150px;
+      max-width: 132px;
       outline: none;
       cursor: pointer;
+    }
+
+    .refresh-folders-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .refresh-folders-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
     }
 
     .folder-select option {
@@ -669,9 +694,18 @@
           </div>
         </div>
 
-        <select class="folder-select" id="folderSelect" aria-label="Seleccionar carpeta o cliente">
-          <option value="Nucleo_Operativo">Sin carpetas</option>
-        </select>
+        <div class="folder-controls">
+          <select class="folder-select" id="folderSelect" aria-label="Seleccionar carpeta o cliente">
+            <option value="Nucleo_Operativo">Sin carpetas</option>
+          </select>
+          <button type="button" class="refresh-folders-btn" id="refreshFoldersBtn" title="Actualizar carpetas de CLIENTES">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10" />
+              <polyline points="1 20 1 14 7 14" />
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       <main class="messages-area" id="messagesArea">
@@ -1333,6 +1367,7 @@
     const CLIENTES_ROOT_FOLDER = "CLIENTES";
     const STORAGE_FOLDERS_KEY = "kndm_gaby_clientes_folders";
     const FOLDERS_ENDPOINT = "https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-carpetas";
+    const refreshFoldersBtn = document.getElementById("refreshFoldersBtn");
 
     function isInsideClientesRoot(item) {
       if (!item || typeof item === "string") return true;
@@ -1344,16 +1379,35 @@
       return parentPath === "clientes" || parentPath.endsWith("/clientes") || parentPath.includes("clientes");
     }
 
+    function extractCandidateFolderArray(raw) {
+      if (Array.isArray(raw)) {
+        const first = raw[0];
+        if (first && typeof first === "object") {
+          const nested = first.carpetas || first.folders || first.clientes || first.subcarpetas || first.data || first.items;
+          if (Array.isArray(nested)) return nested;
+        }
+        return raw;
+      }
+      if (raw && typeof raw === "object") {
+        const candidateKeys = ["carpetas", "folders", "clientes", "subcarpetas", "data", "items", "results", "list"];
+        for (const k of candidateKeys) {
+          if (Array.isArray(raw[k])) return raw[k];
+        }
+      }
+      return [];
+    }
+
     function normalizeFolderList(folders) {
-      if (!Array.isArray(folders)) return [];
+      const arr = extractCandidateFolderArray(folders);
+      if (!Array.isArray(arr) || arr.length === 0) return [];
       const seen = new Set();
       const list = [];
-      folders.forEach((f) => {
+      arr.forEach((f) => {
         if (!isInsideClientesRoot(f)) return;
-        const raw = typeof f === "string"
+        const rawName = typeof f === "string"
           ? f
-          : (f.nombreOriginal || f.nombre || f.folderName || f.name || f.id || "");
-        const clean = String(raw || "").trim();
+          : (f && (f.nombreOriginal || f.nombre || f.folderName || f.name || f.title || f.label || f.id)) || "";
+        const clean = String(rawName || "").trim();
         if (!clean || clean === "Nucleo_Operativo" || clean === "Sin carpetas" || clean.toUpperCase() === CLIENTES_ROOT_FOLDER) return;
         if (!seen.has(clean.toLowerCase())) {
           seen.add(clean.toLowerCase());
@@ -1365,7 +1419,7 @@
 
     function updateFolders(folders, persist = true) {
       const normalized = normalizeFolderList(folders);
-      if (normalized.length === 0) return;
+      if (normalized.length === 0) return false;
 
       const currentVal = folderSelect.value;
       folderSelect.innerHTML = `<option value="Nucleo_Operativo">Sin carpetas</option>`;
@@ -1388,6 +1442,40 @@
       } else if (normalized.length > 0 && (!currentVal || currentVal === "Nucleo_Operativo")) {
         folderSelect.value = normalized[0];
       }
+      return true;
+    }
+
+    async function fetchFoldersEndpoint() {
+      const postBody = JSON.stringify({
+        action: "list_client_folders",
+        carpeta_raiz: CLIENTES_ROOT_FOLDER,
+        scope: CLIENTES_ROOT_FOLDER,
+        session_id: sessionId,
+        timestamp: new Date().toISOString()
+      });
+
+      try {
+        const res = await fetch(FOLDERS_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: postBody
+        });
+        if (res.ok) {
+          const raw = await res.json().catch(() => null);
+          if (updateFolders(raw, true)) return true;
+        }
+      } catch (_) {}
+
+      try {
+        const qUrl = `${FOLDERS_ENDPOINT}?carpeta_raiz=${encodeURIComponent(CLIENTES_ROOT_FOLDER)}&action=list_client_folders`;
+        const resGet = await fetch(qUrl, { method: "GET" });
+        if (resGet.ok) {
+          const rawGet = await resGet.json().catch(() => null);
+          if (updateFolders(rawGet, true)) return true;
+        }
+      } catch (_) {}
+
+      return false;
     }
 
     async function syncFoldersFromLiveSources() {
@@ -1401,26 +1489,18 @@
         }
       } catch (_) {}
 
-      try {
-        const res = await fetch(FOLDERS_ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "list_client_folders",
-            carpeta_raiz: CLIENTES_ROOT_FOLDER,
-            scope: CLIENTES_ROOT_FOLDER,
-            session_id: sessionId,
-            timestamp: new Date().toISOString()
-          })
-        });
-        if (!res.ok) return;
-        const raw = await res.json().catch(() => ({}));
-        const obj = Array.isArray(raw) ? (raw[0] || {}) : (raw || {});
-        const list = obj.carpetas || obj.folders || obj.clientes || obj.data || [];
-        if (Array.isArray(list) && list.length > 0) {
-          updateFolders(list, true);
-        }
-      } catch (_) {}
+      await fetchFoldersEndpoint();
+    }
+
+    if (refreshFoldersBtn) {
+      refreshFoldersBtn.addEventListener("click", async () => {
+        const prevTitle = refreshFoldersBtn.title;
+        refreshFoldersBtn.title = "Consultando CLIENTES...";
+        refreshFoldersBtn.style.opacity = "0.6";
+        await fetchFoldersEndpoint();
+        refreshFoldersBtn.style.opacity = "1";
+        refreshFoldersBtn.title = prevTitle;
+      });
     }
 
     async function dispatchPayload() {
