@@ -659,7 +659,7 @@
       <header class="topbar">
         <div class="gaby-profile">
           <button type="button" class="avatar-btn" id="openGabyModalBtn" title="Ampliar vista de Gaby">
-            <img id="gabyAvatarImg" src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=240&q=80" alt="Gaby" />
+            <img id="gabyAvatarImg" src="https://raw.githubusercontent.com/cesar-anorve/kyndum-gaby-operativa/main/gaby.jpg" alt="Gaby" />
           </button>
           <div class="gaby-meta">
             <div class="gaby-name">Gaby</div>
@@ -760,7 +760,7 @@
       <button type="button" class="modal-action-btn" id="closeGabyModalBtn">Cerrar</button>
     </div>
     <div class="modal-photo-wrap">
-      <img id="modalGabyImg" src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=800&q=80" alt="Gaby ampliada" />
+      <img id="modalGabyImg" src="https://raw.githubusercontent.com/cesar-anorve/kyndum-gaby-operativa/main/gaby.jpg" alt="Gaby ampliada" />
     </div>
     <div class="modal-caption">
       Enfocamos lo que importa, sin paja ni rodeos, para que cada idea llegue lista al taller.
@@ -769,6 +769,7 @@
 
   <script>
     const WEBHOOK_URL = "https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-operativa";
+    const GITHUB_GABY_AVATAR_URL = "https://raw.githubusercontent.com/cesar-anorve/kyndum-gaby-operativa/main/gaby.jpg";
     const STORAGE_SESSION_KEY = "kndm_gaby_session_id";
     const STORAGE_AVATAR_KEY = "kndm_gaby_custom_avatar";
 
@@ -837,71 +838,36 @@
 
     initialMsgMeta.textContent = `Gaby · ${formatDateTime(new Date())}`;
 
-    function applyAvatarUrl(url) {
+    function applyAvatarUrl(url, persist = true) {
       const clean = String(url || "").trim();
       if (!clean) return;
       gabyAvatarImg.src = clean;
       modalGabyImg.src = clean;
+      if (persist) {
+        try {
+          localStorage.setItem(STORAGE_AVATAR_KEY, clean);
+        } catch (_) {}
+      }
+    }
+
+    function initGabyAvatar() {
       try {
-        localStorage.setItem(STORAGE_AVATAR_KEY, clean);
+        localStorage.removeItem(STORAGE_AVATAR_KEY);
       } catch (_) {}
-    }
-
-    const savedAvatar = localStorage.getItem(STORAGE_AVATAR_KEY);
-    if (savedAvatar) {
-      gabyAvatarImg.src = savedAvatar;
-      modalGabyImg.src = savedAvatar;
-    }
-
-    function compressAvatarImage(file, maxSide = 480, quality = 0.82) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-            const w = Math.max(1, Math.round(img.width * scale));
-            const h = Math.max(1, Math.round(img.height * scale));
-            const canvas = document.createElement("canvas");
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL("image/jpeg", quality));
-          };
-          img.onerror = reject;
-          img.src = String(reader.result || "");
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function syncAvatarWithServer(newAvatarDataUrl = "") {
-      try {
-        const res = await fetch(WEBHOOK_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            solo_avatar: true,
-            avatar_gaby: newAvatarDataUrl || "",
-            mensaje: "",
-            text: "",
-            cliente_nombre: folderSelect.value || "Nucleo_Operativo",
-            tenant_id: folderSelect.value || "Nucleo_Operativo",
-            session_id: sessionId
-          })
-        });
-        const raw = await res.json().catch(() => ({}));
-        const data = Array.isArray(raw) ? (raw[0] || {}) : (raw || {});
-        const remoteAvatar = String(data.avatar_gaby || "").trim();
-        if (remoteAvatar && remoteAvatar.startsWith("data:image/")) {
-          applyAvatarUrl(remoteAvatar);
+      gabyAvatarImg.onerror = () => {
+        if (gabyAvatarImg.src !== GITHUB_GABY_AVATAR_URL) {
+          gabyAvatarImg.src = GITHUB_GABY_AVATAR_URL;
         }
-      } catch (_) {}
+      };
+      modalGabyImg.onerror = () => {
+        if (modalGabyImg.src !== GITHUB_GABY_AVATAR_URL) {
+          modalGabyImg.src = GITHUB_GABY_AVATAR_URL;
+        }
+      };
+      applyAvatarUrl(GITHUB_GABY_AVATAR_URL, false);
     }
 
-    syncAvatarWithServer();
+    initGabyAvatar();
 
     toggleTranscriptBtn.addEventListener("click", () => {
       transcriptCollapsed = !transcriptCollapsed;
@@ -1479,11 +1445,6 @@
           messagesArea.scrollTop = messagesArea.scrollHeight;
         }
 
-        const remoteAvatar = String(data.avatar_gaby || "").trim();
-        if (remoteAvatar && remoteAvatar.startsWith("data:image/")) {
-          applyAvatarUrl(remoteAvatar);
-        }
-
         if (Array.isArray(data.carpetas)) {
           updateFolders(data.carpetas);
         }
@@ -1507,9 +1468,8 @@
     avatarChangeInput.addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
-      const dataUrl = await compressAvatarImage(file);
-      applyAvatarUrl(dataUrl);
-      await syncAvatarWithServer(dataUrl);
+      const previewUrl = URL.createObjectURL(file);
+      applyAvatarUrl(previewUrl, false);
       e.target.value = "";
     });
 
