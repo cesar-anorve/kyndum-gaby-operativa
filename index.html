@@ -25,7 +25,7 @@
       --shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
@@ -1297,7 +1297,8 @@
       const cleanText = String(text || "");
       const maxChars = role === "user" ? 260 : 480;
       const maxLines = role === "user" ? 5 : 9;
-      const isLong = cleanText.length > maxChars || cleanText.split("\n").length > maxLines;
+      const isLong = cleanText.length > maxChars || cleanText.split("
+").length > maxLines;
 
       if (cleanText) {
         const textEl = document.createElement("div");
