@@ -916,12 +916,12 @@
       transcriptTextarea.value = "";
       transcriptDrawer.classList.remove("open");
       syncPrimaryActionButton();
-    syncFoldersFromLiveSources();
+      syncFoldersFromLiveSources();
     });
 
     transcriptTextarea.addEventListener("input", () => {
       syncPrimaryActionButton();
-    syncFoldersFromLiveSources();
+      syncFoldersFromLiveSources();
     });
 
     function appendTranscriptPiece(piece) {
@@ -990,7 +990,7 @@
       } finally {
         transcriptTextarea.placeholder = prevPh || "Continúa escribiendo o agregando lo que faltó...";
         syncPrimaryActionButton();
-    syncFoldersFromLiveSources();
+        syncFoldersFromLiveSources();
       }
     }
 
@@ -998,7 +998,7 @@
       messageInput.style.height = "auto";
       messageInput.style.height = Math.min(messageInput.scrollHeight, 132) + "px";
       syncPrimaryActionButton();
-    syncFoldersFromLiveSources();
+      syncFoldersFromLiveSources();
     }
 
     function hasAnyContentToSend() {
@@ -1047,7 +1047,7 @@
       if (items.length === 0) {
         stagedBar.classList.remove("has-items");
         syncPrimaryActionButton();
-    syncFoldersFromLiveSources();
+        syncFoldersFromLiveSources();
         return;
       }
 
@@ -1089,7 +1089,7 @@
       });
 
       syncPrimaryActionButton();
-    syncFoldersFromLiveSources();
+      syncFoldersFromLiveSources();
     }
 
     function clearTemporalAttachments() {
@@ -1217,7 +1217,7 @@
         recTimerText.textContent = `Grabando audio · ${formatTimer(0)}`;
         recordingBar.classList.add("active");
         syncPrimaryActionButton();
-    syncFoldersFromLiveSources();
+        syncFoldersFromLiveSources();
 
         recTimerInterval = setInterval(() => {
           recSeconds += 1;
