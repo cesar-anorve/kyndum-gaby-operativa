@@ -1273,8 +1273,7 @@
       const cleanText = String(text || "");
       const maxChars = role === "user" ? 260 : 480;
       const maxLines = role === "user" ? 5 : 9;
-      const isLong = cleanText.length > maxChars || cleanText.split("
-").length > maxLines;
+      const isLong = cleanText.length > maxChars || cleanText.split("\n").length > maxLines;
 
       if (cleanText) {
         const textEl = document.createElement("div");
