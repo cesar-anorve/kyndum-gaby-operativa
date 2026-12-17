@@ -270,10 +270,12 @@
     }
 
     .msg-meta {
-      font-size: 11px;
+      font-size: 9.5px;
       color: var(--text-muted);
-      margin-top: 3px;
+      opacity: 0.68;
+      margin-top: 2px;
       padding: 0 4px;
+      letter-spacing: 0.01em;
     }
 
     .msg-row.user .msg-meta {
@@ -760,10 +762,11 @@
       <button type="button" class="modal-action-btn" id="closeGabyModalBtn">Cerrar</button>
     </div>
     <div class="modal-photo-wrap">
-      <img id="modalGabyImg" src="https://raw.githubusercontent.com/cesar-anorve/kyndum-gaby-operativa/main/gaby.jpg" alt="Gaby ampliada" />
+      <img id="modalGabyImg" src="https://raw.githubusercontent.com/cesar-anorve/kyndum-gaby-operativa/main/gaby.jpg" alt="Gaby ampliada" style="cursor:pointer;" title="Toca para cambiar la frase" />
     </div>
     <div class="modal-caption">
-      Enfocamos lo que importa, sin paja ni rodeos, para que cada idea llegue lista al taller.
+      <div id="modalInspirationPhrase">Enfocamos lo que importa, sin paja ni rodeos, para que cada idea llegue lista al taller.</div>
+      <div style="font-size:11px;opacity:0.65;margin-top:6px;">Toca la foto o abre de nuevo para cambiar la frase</div>
     </div>
   </div>
 
@@ -833,10 +836,10 @@
       const yyyy = dateObj.getFullYear();
       const hh = String(dateObj.getHours()).padStart(2, "0");
       const min = String(dateObj.getMinutes()).padStart(2, "0");
-      return `${dd}/${mm}/${yyyy} · ${hh}:${min}`;
+      return `${dd}-${mm}-${yyyy} · ${hh}:${min}`;
     }
 
-    initialMsgMeta.textContent = `Gaby · ${formatDateTime(new Date())}`;
+    initialMsgMeta.textContent = formatDateTime(new Date());
 
     function applyAvatarUrl(url, persist = true) {
       const clean = String(url || "").trim();
@@ -879,10 +882,12 @@
       transcriptTextarea.value = "";
       transcriptDrawer.classList.remove("open");
       syncPrimaryActionButton();
+    syncFoldersFromLiveSources();
     });
 
     transcriptTextarea.addEventListener("input", () => {
       syncPrimaryActionButton();
+    syncFoldersFromLiveSources();
     });
 
     function appendTranscriptPiece(piece) {
@@ -951,6 +956,7 @@
       } finally {
         transcriptTextarea.placeholder = prevPh || "Continúa escribiendo o agregando lo que faltó...";
         syncPrimaryActionButton();
+    syncFoldersFromLiveSources();
       }
     }
 
@@ -958,6 +964,7 @@
       messageInput.style.height = "auto";
       messageInput.style.height = Math.min(messageInput.scrollHeight, 132) + "px";
       syncPrimaryActionButton();
+    syncFoldersFromLiveSources();
     }
 
     function hasAnyContentToSend() {
@@ -1006,6 +1013,7 @@
       if (items.length === 0) {
         stagedBar.classList.remove("has-items");
         syncPrimaryActionButton();
+    syncFoldersFromLiveSources();
         return;
       }
 
@@ -1047,6 +1055,7 @@
       });
 
       syncPrimaryActionButton();
+    syncFoldersFromLiveSources();
     }
 
     function clearTemporalAttachments() {
@@ -1174,6 +1183,7 @@
         recTimerText.textContent = `Grabando audio · ${formatTimer(0)}`;
         recordingBar.classList.add("active");
         syncPrimaryActionButton();
+    syncFoldersFromLiveSources();
 
         recTimerInterval = setInterval(() => {
           recSeconds += 1;
@@ -1312,8 +1322,7 @@
 
       const meta = document.createElement("div");
       meta.className = "msg-meta";
-      const quien = role === "user" ? "Tú" : "Gaby";
-      meta.textContent = `${quien} · ${stamp}`;
+      meta.textContent = stamp;
 
       row.appendChild(bubble);
       row.appendChild(meta);
@@ -1322,24 +1331,97 @@
       return bubble;
     }
 
-    function updateFolders(folders) {
-      if (!Array.isArray(folders) || folders.length === 0) return;
+    const CLIENTES_ROOT_FOLDER = "CLIENTES";
+    const STORAGE_FOLDERS_KEY = "kndm_gaby_clientes_folders";
+    const FOLDERS_ENDPOINT = "https://chimpsales-n8n.duckdns.org/webhook/kndm-gaby-carpetas";
+
+    function isInsideClientesRoot(item) {
+      if (!item || typeof item === "string") return true;
+      const parentPath = String(
+        item.ruta_padre || item.parentPath || item.parent_name || item.carpeta_padre || item.path || ""
+      ).trim().toLowerCase();
+      if (!parentPath) return true;
+      if (parentPath.includes("nucleo_operativo") || parentPath.includes("núcleo_operativo")) return false;
+      return parentPath === "clientes" || parentPath.endsWith("/clientes") || parentPath.includes("clientes");
+    }
+
+    function normalizeFolderList(folders) {
+      if (!Array.isArray(folders)) return [];
+      const seen = new Set();
+      const list = [];
+      folders.forEach((f) => {
+        if (!isInsideClientesRoot(f)) return;
+        const raw = typeof f === "string"
+          ? f
+          : (f.nombreOriginal || f.nombre || f.folderName || f.name || f.id || "");
+        const clean = String(raw || "").trim();
+        if (!clean || clean === "Nucleo_Operativo" || clean === "Sin carpetas" || clean.toUpperCase() === CLIENTES_ROOT_FOLDER) return;
+        if (!seen.has(clean.toLowerCase())) {
+          seen.add(clean.toLowerCase());
+          list.push(clean);
+        }
+      });
+      return list;
+    }
+
+    function updateFolders(folders, persist = true) {
+      const normalized = normalizeFolderList(folders);
+      if (normalized.length === 0) return;
+
       const currentVal = folderSelect.value;
       folderSelect.innerHTML = `<option value="Nucleo_Operativo">Sin carpetas</option>`;
 
-      folders.forEach((f) => {
-        const val = typeof f === "string" ? f : (f.nombreOriginal || f.nombre || f.id || "");
-        const label = typeof f === "string" ? f : (f.nombreOriginal || f.nombre || f.id || "");
-        if (!val) return;
+      normalized.forEach((name) => {
         const opt = document.createElement("option");
-        opt.value = val;
-        opt.textContent = label;
+        opt.value = name;
+        opt.textContent = name;
         folderSelect.appendChild(opt);
       });
 
+      if (persist) {
+        try {
+          localStorage.setItem(STORAGE_FOLDERS_KEY, JSON.stringify(normalized));
+        } catch (_) {}
+      }
+
       if (currentVal && [...folderSelect.options].some((o) => o.value === currentVal)) {
         folderSelect.value = currentVal;
+      } else if (normalized.length > 0 && (!currentVal || currentVal === "Nucleo_Operativo")) {
+        folderSelect.value = normalized[0];
       }
+    }
+
+    async function syncFoldersFromLiveSources() {
+      try {
+        const cachedRaw = localStorage.getItem(STORAGE_FOLDERS_KEY);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (Array.isArray(cached) && cached.length > 0) {
+            updateFolders(cached, false);
+          }
+        }
+      } catch (_) {}
+
+      try {
+        const res = await fetch(FOLDERS_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "list_client_folders",
+            carpeta_raiz: CLIENTES_ROOT_FOLDER,
+            scope: CLIENTES_ROOT_FOLDER,
+            session_id: sessionId,
+            timestamp: new Date().toISOString()
+          })
+        });
+        if (!res.ok) return;
+        const raw = await res.json().catch(() => ({}));
+        const obj = Array.isArray(raw) ? (raw[0] || {}) : (raw || {});
+        const list = obj.carpetas || obj.folders || obj.clientes || obj.data || [];
+        if (Array.isArray(list) && list.length > 0) {
+          updateFolders(list, true);
+        }
+      } catch (_) {}
     }
 
     async function dispatchPayload() {
@@ -1416,6 +1498,7 @@
         document_base64: docSnap ? docSnap.base64 : "",
         document_name: docSnap ? docSnap.name : "",
         document_mime: docSnap ? docSnap.mime : "",
+        carpeta_raiz: CLIENTES_ROOT_FOLDER,
         attachments: attachmentsList,
         timestamp: ahoraDate.toISOString()
       };
@@ -1445,8 +1528,9 @@
           messagesArea.scrollTop = messagesArea.scrollHeight;
         }
 
-        if (Array.isArray(data.carpetas)) {
-          updateFolders(data.carpetas);
+        const incomingFolders = data.carpetas || data.folders || data.clientes;
+        if (Array.isArray(incomingFolders)) {
+          updateFolders(incomingFolders);
         }
 
         appendMessage("gaby", reply, [], formatDateTime(new Date()));
@@ -1457,8 +1541,38 @@
       }
     }
 
+    const modalInspirationPhrase = document.getElementById("modalInspirationPhrase");
+    const GABY_INSPIRATION_PHRASES = [
+      "Enfocamos lo que importa, sin paja ni rodeos, para que cada idea llegue lista al taller.",
+      "Un paso limpio a la vez: ordenamos el contexto, definimos el rumbo y ejecutamos con evidencia.",
+      "Claridad antes que prisa: si falta un dato real, se pregunta; nunca se inventa.",
+      "Cada cliente tiene su carril limpio; aquí se aterriza la idea antes de dar luz verde.",
+      "Construir sistemas que duren: simple, verificable y listo para escalar sin enredos.",
+      "Tu visión marca el ritmo; la estructura entra en acción cuando dices adelante."
+    ];
+    let lastPhraseIndex = 0;
+
+    function pickNextInspirationPhrase() {
+      if (GABY_INSPIRATION_PHRASES.length <= 1) return GABY_INSPIRATION_PHRASES[0];
+      let nextIdx = Math.floor(Math.random() * GABY_INSPIRATION_PHRASES.length);
+      if (nextIdx === lastPhraseIndex) {
+        nextIdx = (lastPhraseIndex + 1) % GABY_INSPIRATION_PHRASES.length;
+      }
+      lastPhraseIndex = nextIdx;
+      return GABY_INSPIRATION_PHRASES[nextIdx];
+    }
+
     openGabyModalBtn.addEventListener("click", () => {
+      if (modalInspirationPhrase) {
+        modalInspirationPhrase.textContent = pickNextInspirationPhrase();
+      }
       gabyModal.classList.add("open");
+    });
+
+    modalGabyImg.addEventListener("click", () => {
+      if (modalInspirationPhrase) {
+        modalInspirationPhrase.textContent = pickNextInspirationPhrase();
+      }
     });
 
     closeGabyModalBtn.addEventListener("click", () => {
@@ -1474,6 +1588,7 @@
     });
 
     syncPrimaryActionButton();
+    syncFoldersFromLiveSources();
   </script>
 </body>
 </html>
