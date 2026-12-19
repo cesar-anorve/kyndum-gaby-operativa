@@ -248,6 +248,66 @@
       cursor: pointer;
     }
 
+    .inline-pdf-link {
+      color: #027eb5;
+      text-decoration: underline;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .pdf-card {
+      margin-top: 8px;
+      padding: 9px 11px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pdf-card-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .pdf-card-badge {
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 6px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .pdf-card-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #111827;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pdf-card-btn {
+      background: #0f766e;
+      color: #ffffff !important;
+      text-decoration: none !important;
+      padding: 6px 11px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .pdf-card-btn:hover {
+      background: #115e59;
+    }
+
     .transcript-chip-box {
       margin-top: 6px;
       padding-top: 6px;
@@ -1297,7 +1357,23 @@
       return box;
     }
 
-    function appendMessage(role, text, attachments = [], stamp = formatDateTime(new Date()), collapsibleTranscript = "") {
+    function escapeHtmlSafe(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function linkifyTextSafe(text) {
+      const escaped = escapeHtmlSafe(text);
+      return escaped.replace(
+        /(https?:\/\/[^\s]+)/g,
+        '<a href="$1" target="_blank" rel="noopener noreferrer" class="inline-pdf-link">Descargar PDF aquí</a>'
+      );
+    }
+
+    function appendMessage(role, text, attachments = [], stamp = formatDateTime(new Date()), collapsibleTranscript = "", pdfMeta = null) {
       const row = document.createElement("div");
       row.className = `msg-row ${role}`;
 
@@ -1312,7 +1388,11 @@
       if (cleanText) {
         const textEl = document.createElement("div");
         textEl.className = "msg-text" + (isLong ? " collapsed" : "");
-        textEl.textContent = cleanText;
+        if (role === "gaby") {
+          textEl.innerHTML = linkifyTextSafe(cleanText);
+        } else {
+          textEl.textContent = cleanText;
+        }
         bubble.appendChild(textEl);
 
         if (isLong) {
@@ -1326,6 +1406,21 @@
           });
           bubble.appendChild(toggleBtn);
         }
+      }
+
+      if (role === "gaby" && pdfMeta && (pdfMeta.url_pdf_download || pdfMeta.url_pdf_drive)) {
+        const pdfUrl = pdfMeta.url_pdf_download || pdfMeta.url_pdf_drive;
+        const pdfName = pdfMeta.pdf_filename || (pdfMeta.folio_activo ? `Cotizacion ${pdfMeta.folio_activo}.pdf` : "Cotización PDF");
+        const card = document.createElement("div");
+        card.className = "pdf-card";
+        card.innerHTML = `
+          <div class="pdf-card-info">
+            <span class="pdf-card-badge">PDF</span>
+            <span class="pdf-card-name">${escapeHtmlSafe(pdfName)}</span>
+          </div>
+          <a href="${escapeHtmlSafe(pdfUrl)}" target="_blank" rel="noopener noreferrer" class="pdf-card-btn">Descargar</a>
+        `;
+        bubble.appendChild(card);
       }
 
       if (attachments.length > 0) {
@@ -1612,7 +1707,12 @@
           updateFolders(incomingFolders);
         }
 
-        appendMessage("gaby", reply, [], formatDateTime(new Date()));
+        appendMessage("gaby", reply, [], formatDateTime(new Date()), "", {
+          url_pdf_download: data.url_pdf_download || "",
+          url_pdf_drive: data.url_pdf_drive || "",
+          pdf_filename: data.pdf_filename || "",
+          folio_activo: data.folio_activo || ""
+        });
       } catch (_) {
         appendMessage("gaby", "No pude conectar con el flujo en este momento. Intenta de nuevo.", [], formatDateTime(new Date()));
       } finally {
